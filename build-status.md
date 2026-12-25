@@ -2,12 +2,12 @@
 
 | Field | Value |
 |---|---|
-| State | queued |
-| Current step | Manual rebuild requested |
-| Commit | `7332b17d3d01f65aff514152bfaa979e9d2e678d` |
+| State | running |
+| Current step | Starting build |
+| Commit | `ba5c8c0704a5229e394a4208d876b7cc8086b8b8` |
 | Ref | `main` |
-| Updated (UTC) | 2026-12-25T22:25:00Z |
-| Run | Pending |
+| Started (UTC) | 2026-12-25T22:26:07Z |
+| Run | https://github.com/masum425357-lab/masum-youtube/actions/runs/51857217112 |
 
 ## What is happening
-A new Masum Voice APK build has been requested by pushing this update to `main`. The workflow will update this file automatically.
+The Masum Voice APK build is starting. This file will update automatically.
