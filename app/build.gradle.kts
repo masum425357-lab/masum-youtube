@@ -8,11 +8,11 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.google.android.youtube"
+        applicationId = "com.masum.youtube"
         minSdk = 21
         targetSdk = 34
-        versionCode = 4
-        versionName = "1.0.10"
+        versionCode = 5
+        versionName = "1.0.11"
     }
 
     buildTypes {

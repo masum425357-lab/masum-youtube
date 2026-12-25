@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
         topBar.addView(logo, LinearLayout.LayoutParams(dp(36), dp(26)))
 
         searchBar = EditText(this).apply {
-            hint = "YouTube-এ খুঁজুন"
+            hint = "লিংক, ID বা ভিডিওর নাম লিখুন"
             setHintTextColor(subtleColor)
             setTextColor(fgColor)
             textSize = 15f
@@ -112,6 +112,7 @@ class MainActivity : AppCompatActivity() {
         }
         topBar.addView(searchBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
+        topBar.addView(iconButton("\u25B6") { doSearch(searchBar.text.toString()) })
         topBar.addView(iconButton("\uD83C\uDFA4") { startVoiceSearch() })
         topBar.addView(iconButton("\u2699") {
             startActivity(Intent(this, SettingsActivity::class.java))
@@ -216,10 +217,7 @@ class MainActivity : AppCompatActivity() {
         applyPrefs()
         refreshRecents()
 
-        val incomingId = VideoId.extract(intent?.dataString)
-        if (incomingId != null) {
-            openPlayer(incomingId, intent?.dataString?.contains("/shorts/") == true)
-        } else {
+        if (!handleIncoming(intent)) {
             val start = initialUrl()
             when {
                 start == null || start == tabUrls[0] -> selectTab(0)
@@ -249,6 +247,29 @@ class MainActivity : AppCompatActivity() {
             return intent.dataString
         }
         return null
+    }
+
+    private fun handleIncoming(incoming: Intent?): Boolean {
+        if (incoming == null) return false
+        val text = incoming.getStringExtra(Intent.EXTRA_TEXT)
+        val query = incoming.getStringExtra("query")?.takeIf { it.isNotBlank() }
+        val candidate = incoming.dataString ?: text
+        val id = VideoId.extract(candidate)
+        if (id != null) {
+            openPlayer(id, candidate?.contains("/shorts/") == true)
+            return true
+        }
+        if (query != null) {
+            searchBar.setText(query)
+            doSearch(query)
+            return true
+        }
+        if (!text.isNullOrBlank()) {
+            searchBar.setText(text)
+            doSearch(text)
+            return true
+        }
+        return false
     }
 
     private fun selectTab(index: Int) {
@@ -313,6 +334,12 @@ class MainActivity : AppCompatActivity() {
     private fun doSearch(q: String) {
         val query = q.trim()
         if (query.isEmpty()) return
+        val directId = VideoId.extract(query)
+        if (directId != null) {
+            hideKeyboard()
+            openPlayer(directId, query.contains("/shorts/"))
+            return
+        }
         hideKeyboard()
         highlightTab(0)
         webView.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(query))
@@ -349,14 +376,12 @@ class MainActivity : AppCompatActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.action == Intent.ACTION_VIEW) {
-            setIntent(intent)
-            val id = VideoId.extract(intent.dataString)
-            if (id != null) {
-                openPlayer(id, intent.dataString?.contains("/shorts/") == true)
-            } else {
+        setIntent(intent)
+        if (!handleIncoming(intent)) {
+            val url = intent.dataString
+            if (url != null) {
                 highlightTab(0)
-                webView.loadUrl(intent.dataString ?: tabUrls[0])
+                webView.loadUrl(url)
             }
         }
     }

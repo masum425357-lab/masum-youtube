@@ -38,6 +38,14 @@
                 <data android:scheme="https" android:host="youtube-nocookie.com" />
                 <data android:scheme="https" android:host="www.youtube-nocookie.com" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
 
         <activity
