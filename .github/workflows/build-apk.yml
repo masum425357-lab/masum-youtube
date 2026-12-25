@@ -18,6 +18,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Create Firebase configuration
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON secret is missing. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          echo "Firebase configuration created for package com.masum.voice."
+
       - name: Initialize build status
         run: |
           git config user.name "github-actions[bot]"
@@ -28,14 +39,14 @@ jobs:
           | Field | Value |
           |---|---|
           | State | running |
-          | Current step | Building APK |
+          | Current step | Building Masum Voice APK |
           | Commit | \`${GITHUB_SHA}\` |
           | Ref | \`${GITHUB_REF_NAME}\` |
           | Started (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
           | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
 
           ## What is happening
-          The APK build is running. This file will update automatically.
+          The Masum Voice APK build is running. This file will update automatically.
           EOF
           git add build-status.md
           git diff --cached --quiet || git commit -m "ci: mark APK build as running [skip ci]"
@@ -51,7 +62,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '9.3'
 
       - name: Build release APK
         run: |
@@ -61,7 +72,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: masum-youtube-release-apk
+          name: masum-voice-release-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -80,14 +91,15 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: YouTube v1.0.${{ github.run_number }}
+          tag_name: v2.0.${{ github.run_number }}
+          name: Masum Voice v2.0.${{ github.run_number }}
           body: |
-            স্বয়ংক্রিয়ভাবে তৈরি YouTube Release APK।
+            স্বয়ংক্রিয়ভাবে তৈরি Masum Voice Release APK।
 
-            - সংস্করণ: 1.0.${{ github.run_number }}
+            - Gemini Live ভয়েস কথোপকথন
+            - Android 7 থেকে Android 17
+            - অ্যাপে কোনো Gemini API key নেই
             - কমিট: ${{ github.sha }}
-            - নিচের APK ফাইলটি ডাউনলোড করে ইনস্টল করুন।
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
           generate_release_notes: true
@@ -109,11 +121,11 @@ jobs:
           | Ref | \`${GITHUB_REF_NAME}\` |
           | Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
           | APK | \`${APK}\` |
-          | Release | v1.0.$GITHUB_RUN_NUMBER |
+          | Release | v2.0.$GITHUB_RUN_NUMBER |
           | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
 
           ## What is happening
-          Release APK built successfully and was published as a GitHub Release.
+          Masum Voice APK built successfully and was published as a GitHub Release.
           EOF
           git add build-status.md
           git diff --cached --quiet || git commit -m "ci: mark APK build as succeeded [skip ci]"
@@ -137,7 +149,7 @@ jobs:
             echo "| Run | $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID |"
             echo ""
             echo "## What is happening"
-            echo "The APK build failed. See the log tail below."
+            echo "The Masum Voice APK build failed. See the log tail below."
             echo ""
             echo "## Build log tail (last 120 lines)"
             echo '\`\`\`text'

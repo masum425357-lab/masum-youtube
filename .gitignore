@@ -1,0 +1,12 @@
+# Firebase configuration is injected by GitHub Actions
+app/google-services.json
+
+# Gradle and Android build output
+.gradle/
+build/
+local.properties
+*.iml
+.idea/
+
+# Logs
+*.log
