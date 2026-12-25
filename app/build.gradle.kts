@@ -8,7 +8,7 @@ android {
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.masum.youtube"
+        applicationId = "com.google.android.youtube"
         minSdk = 21
         targetSdk = 34
         versionCode = 1
