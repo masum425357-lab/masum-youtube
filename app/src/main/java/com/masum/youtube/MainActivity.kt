@@ -3,14 +3,17 @@ package com.masum.youtube
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
@@ -23,6 +26,7 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -34,11 +38,15 @@ class MainActivity : AppCompatActivity() {
     private lateinit var searchBar: EditText
     private lateinit var recentBar: HorizontalScrollView
     private lateinit var recentRow: LinearLayout
-    private val bottomTabs = mutableListOf<TextView>()
+    private lateinit var progressBar: ProgressBar
+    private val bottomIcons = mutableListOf<TextView>()
+    private val bottomLabels = mutableListOf<TextView>()
     private var fgColor = Color.WHITE
     private var subtleColor = Color.rgb(170, 170, 170)
+    private val accent = Color.rgb(255, 0, 0)
 
     private val tabNames = listOf("হোম", "শর্টস", "ক্রিয়েট", "সাবস্ক্রাইব", "আপনি")
+    private val tabIcons = listOf("\u2302", "\u25B6", "+", "\u2630", "\u25C9")
     private val tabUrls = listOf(
         "https://m.youtube.com",
         "https://m.youtube.com/shorts",
@@ -55,10 +63,11 @@ class MainActivity : AppCompatActivity() {
 
         val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val bg = if (dark) Color.BLACK else Color.WHITE
-        val barBg = if (dark) Color.rgb(15, 15, 15) else Color.rgb(240, 240, 240)
+        val barBg = if (dark) Color.rgb(15, 15, 15) else Color.rgb(245, 245, 245)
         fgColor = if (dark) Color.WHITE else Color.BLACK
-        subtleColor = if (dark) Color.rgb(170, 170, 170) else Color.rgb(70, 70, 70)
+        subtleColor = if (dark) Color.rgb(170, 170, 170) else Color.rgb(80, 80, 80)
         val fieldBg = if (dark) Color.rgb(35, 35, 35) else Color.rgb(225, 225, 225)
+        val fieldStroke = if (dark) Color.rgb(60, 60, 60) else Color.rgb(200, 200, 200)
 
         window.statusBarColor = barBg
 
@@ -78,7 +87,7 @@ class MainActivity : AppCompatActivity() {
             setImageResource(R.drawable.ic_youtube_logo)
             setPadding(0, 0, dp(8), 0)
         }
-        topBar.addView(logo, LinearLayout.LayoutParams(dp(32), dp(24)))
+        topBar.addView(logo, LinearLayout.LayoutParams(dp(36), dp(26)))
 
         searchBar = EditText(this).apply {
             hint = "YouTube-এ খুঁজুন"
@@ -88,8 +97,12 @@ class MainActivity : AppCompatActivity() {
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setBackgroundColor(fieldBg)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(fieldBg)
+                setStroke(dp(1), fieldStroke)
+            }
+            setPadding(dp(16), dp(8), dp(16), dp(8))
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                     doSearch(text.toString())
@@ -105,6 +118,13 @@ class MainActivity : AppCompatActivity() {
         })
 
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(accent)
+            visibility = View.GONE
+        }
+        root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)))
 
         recentBar = HorizontalScrollView(this).apply {
             setBackgroundColor(barBg)
@@ -149,26 +169,45 @@ class MainActivity : AppCompatActivity() {
                     return !url.startsWith("http")
                 }
             }
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                    progressBar.progress = newProgress
+                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                }
+            }
         }
         root.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(barBg)
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(6), 0, dp(4))
         }
         tabNames.forEachIndexed { index, name ->
-            val tv = TextView(this).apply {
-                text = name
-                textSize = 11f
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setTextColor(subtleColor)
-                setPadding(0, dp(6), 0, dp(6))
+                setPadding(0, dp(2), 0, dp(2))
                 setOnClickListener { selectTab(index) }
             }
-            bottomTabs.add(tv)
-            nav.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            val icon = TextView(this).apply {
+                text = tabIcons[index]
+                textSize = 20f
+                gravity = Gravity.CENTER
+                setTextColor(subtleColor)
+            }
+            val label = TextView(this).apply {
+                text = name
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(subtleColor)
+                setPadding(0, dp(2), 0, 0)
+            }
+            item.addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            item.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            bottomIcons.add(icon)
+            bottomLabels.add(label)
+            nav.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
@@ -223,9 +262,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun highlightTab(index: Int) {
-        bottomTabs.forEachIndexed { i, tv ->
-            tv.setTextColor(if (i == index) fgColor else subtleColor)
-            tv.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
+        bottomIcons.forEachIndexed { i, icon ->
+            val active = i == index
+            icon.setTextColor(if (active) accent else subtleColor)
+            bottomLabels[i].setTextColor(if (active) accent else subtleColor)
+            bottomLabels[i].setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 
