@@ -4,17 +4,18 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
 import android.content.res.ColorStateList
-import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.os.BatteryManager
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
@@ -22,87 +23,187 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
-import android.widget.HorizontalScrollView
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.TextView
-import android.widget.Toast
+import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.bumptech.glide.Glide
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
+    private lateinit var homeView: ScrollView
+    private lateinit var contentFrame: FrameLayout
+    private lateinit var headerTitle: TextView
+    private lateinit var statusTime: TextView
     private lateinit var searchBar: EditText
-    private lateinit var recentBar: HorizontalScrollView
-    private lateinit var recentRow: LinearLayout
     private lateinit var progressBar: ProgressBar
-    private val bottomIcons = mutableListOf<TextView>()
-    private val bottomLabels = mutableListOf<TextView>()
-    private var fgColor = Color.WHITE
-    private var subtleColor = Color.rgb(170, 170, 170)
-    private val accent = Color.rgb(255, 0, 0)
+    private lateinit var recentRow: LinearLayout
+    private lateinit var recentSection: LinearLayout
+    private lateinit var softLeft: TextView
+    private lateinit var softCenter: TextView
+    private lateinit var softRight: TextView
+    private lateinit var backButton: TextView
+    private var firstRow: View? = null
+    private var browsing = false
 
-    private val tabNames = listOf("হোম", "শর্টস", "ক্রিয়েট", "সাবস্ক্রাইব", "আপনি")
-    private val tabIcons = listOf("\u2302", "\u25B6", "+", "\u2630", "\u25C9")
-    private val tabUrls = listOf(
-        "https://m.youtube.com",
-        "https://m.youtube.com/shorts",
-        "https://m.youtube.com/upload",
-        "https://m.youtube.com/feed/subscriptions",
-        "https://m.youtube.com/feed/you"
+    private val accent = Color.rgb(255, 92, 0)
+    private val bg = Color.rgb(12, 13, 15)
+    private val card = Color.rgb(31, 33, 38)
+    private val cardAlt = Color.rgb(42, 45, 52)
+    private val text = Color.rgb(245, 246, 248)
+    private val muted = Color.rgb(158, 163, 174)
+    private val softBg = Color.rgb(5, 6, 8)
+
+    private val categories = listOf(
+        Triple("HOME", "⌂", "https://m.youtube.com"),
+        Triple("TRENDING", "↗", "https://m.youtube.com/feed/trending"),
+        Triple("MUSIC", "♫", "https://m.youtube.com/feed/trending?bp=4gINGgt5dG1hX2NoYXJ0cw%3D%3D"),
+        Triple("GAMING", "◆", "https://m.youtube.com/gaming"),
+        Triple("SUBSCRIPTIONS", "▤", "https://m.youtube.com/feed/subscriptions"),
+        Triple("LIBRARY", "▦", "https://m.youtube.com/feed/you")
     )
+
     private val VOICE_REQUEST = 101
     private val PREFS = "yt_prefs"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
-        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-        val bg = if (dark) Color.BLACK else Color.WHITE
-        val barBg = if (dark) Color.rgb(15, 15, 15) else Color.rgb(245, 245, 245)
-        fgColor = if (dark) Color.WHITE else Color.BLACK
-        subtleColor = if (dark) Color.rgb(170, 170, 170) else Color.rgb(80, 80, 80)
-        val fieldBg = if (dark) Color.rgb(35, 35, 35) else Color.rgb(225, 225, 225)
-        val fieldStroke = if (dark) Color.rgb(60, 60, 60) else Color.rgb(200, 200, 200)
-
-        window.statusBarColor = barBg
+        window.setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        window.statusBarColor = Color.BLACK
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
         }
 
-        val topBar = LinearLayout(this).apply {
+        root.addView(buildStatusBar(), LinearLayout.LayoutParams(MATCH, dp(22)))
+        root.addView(buildHeader(), LinearLayout.LayoutParams(MATCH, dp(42)))
+
+        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progressTintList = ColorStateList.valueOf(accent)
+            visibility = View.GONE
+        }
+        root.addView(progressBar, LinearLayout.LayoutParams(MATCH, dp(2)))
+
+        contentFrame = FrameLayout(this)
+        root.addView(contentFrame, LinearLayout.LayoutParams(MATCH, 0, 1f))
+
+        homeView = buildHome()
+        contentFrame.addView(homeView, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        webView = buildWebView()
+        webView.visibility = View.GONE
+        contentFrame.addView(webView, FrameLayout.LayoutParams(MATCH, MATCH))
+
+        root.addView(buildSoftkeys(), LinearLayout.LayoutParams(MATCH, dp(28)))
+        setContentView(root)
+
+        refreshRecents()
+        updateClock()
+        firstRow?.requestFocus()
+
+        if (!handleIncoming(intent)) {
+            showHome()
+        }
+    }
+
+    private fun buildStatusBar(): LinearLayout {
+        val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(barBg)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(Color.BLACK)
+            setPadding(dp(7), 0, dp(7), 0)
+        }
+        bar.addView(tv("▂▄▆", 10f, accent).apply { letterSpacing = 0.05f }, LinearLayout.LayoutParams(0, MATCH, 1f))
+        bar.addView(tv("YouTube", 10f, text).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, MATCH, 1f))
+        val right = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        }
+        val battery = try {
+            val bm = getSystemService(BATTERY_SERVICE) as BatteryManager
+            bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY).toString() + "%"
+        } catch (e: Exception) { "▮" }
+        statusTime = tv("", 9f, muted)
+        right.addView(tv(battery + "  ", 9f, muted).apply { gravity = Gravity.CENTER_VERTICAL })
+        right.addView(statusTime, LinearLayout.LayoutParams(WRAP, MATCH))
+        bar.addView(right, LinearLayout.LayoutParams(0, MATCH, 1f))
+        return bar
+    }
+
+    private fun buildHeader(): LinearLayout {
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(card)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        backButton = tv("‹", 28f, text).apply {
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setOnClickListener { showHome() }
+        }
+        header.addView(backButton, LinearLayout.LayoutParams(dp(40), MATCH))
+        headerTitle = tv("YOUTUBE", 15f, text).apply {
+            gravity = Gravity.CENTER
+            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+            letterSpacing = 0.08f
+        }
+        header.addView(headerTitle, LinearLayout.LayoutParams(0, MATCH, 1f))
+        header.addView(tv("⌕", 24f, text).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { focusSearch() }
+        }, LinearLayout.LayoutParams(dp(40), MATCH))
+        return header
+    }
+
+    private fun buildHome(): ScrollView {
+        val scroll = ScrollView(this).apply {
+            setBackgroundColor(bg)
+            isFillViewport = true
+        }
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), dp(10), dp(10), dp(12))
+        }
+
+        val logoRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_youtube_logo)
-            setPadding(0, 0, dp(8), 0)
+        logoRow.addView(tv("▶", 25f, Color.rgb(255, 35, 35)).apply {
+            gravity = Gravity.CENTER
+            background = rounded(cardAlt, 5)
+        }, LinearLayout.LayoutParams(dp(42), dp(34)))
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
         }
-        topBar.addView(logo, LinearLayout.LayoutParams(dp(36), dp(26)))
+        brand.addView(tv("YouTube", 20f, text).apply { setTypeface(null, Typeface.BOLD) })
+        brand.addView(tv("KaiOS edition", 9f, muted))
+        logoRow.addView(brand, LinearLayout.LayoutParams(0, WRAP, 1f))
+        body.addView(logoRow, LinearLayout.LayoutParams(MATCH, WRAP).apply { bottomMargin = dp(12) })
 
+        val searchRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(card, 5)
+            setPadding(dp(10), 0, dp(5), 0)
+        }
         searchBar = EditText(this).apply {
-            hint = "লিংক, ID বা ভিডিওর নাম লিখুন"
-            setHintTextColor(subtleColor)
-            setTextColor(fgColor)
-            textSize = 15f
+            hint = "Search YouTube"
+            setHintTextColor(muted)
+            setTextColor(text)
+            textSize = 13f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(fieldBg)
-                setStroke(dp(1), fieldStroke)
-            }
-            setPadding(dp(16), dp(8), dp(16), dp(8))
+            background = null
+            setPadding(0, 0, dp(6), 0)
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
                     doSearch(text.toString())
@@ -110,225 +211,204 @@ class MainActivity : AppCompatActivity() {
                 } else false
             }
         }
-        topBar.addView(searchBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        searchRow.addView(tv("⌕", 18f, muted).apply { setPadding(0, 0, dp(7), 0) }, LinearLayout.LayoutParams(WRAP, MATCH))
+        searchRow.addView(searchBar, LinearLayout.LayoutParams(0, MATCH, 1f))
+        searchRow.addView(tv("🎙", 16f, accent).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { startVoiceSearch() }
+        }, LinearLayout.LayoutParams(dp(34), MATCH))
+        body.addView(searchRow, LinearLayout.LayoutParams(MATCH, dp(44)).apply { bottomMargin = dp(14) })
 
-        topBar.addView(iconButton("\u25B6") { doSearch(searchBar.text.toString()) })
-        topBar.addView(iconButton("\uD83C\uDFA4") { startVoiceSearch() })
-        topBar.addView(iconButton("\u2699") {
+        body.addView(sectionLabel("BROWSE"))
+
+        categories.forEach { (name, icon, url) ->
+            val row = menuRow(name, icon) { openBrowser(name, url) }
+            if (firstRow == null) firstRow = row
+            body.addView(row, LinearLayout.LayoutParams(MATCH, dp(46)).apply { bottomMargin = dp(3) })
+        }
+
+        body.addView(sectionLabel("APP"))
+        body.addView(menuRow("SETTINGS", "⚙") {
             startActivity(Intent(this, SettingsActivity::class.java))
-        })
+        }, LinearLayout.LayoutParams(MATCH, dp(46)))
 
-        root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-        progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = ColorStateList.valueOf(accent)
-            visibility = View.GONE
+        recentSection = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(14), 0, 0)
         }
-        root.addView(progressBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(2)))
-
-        recentBar = HorizontalScrollView(this).apply {
-            setBackgroundColor(barBg)
-            visibility = if (RecentStore.list(this@MainActivity).isEmpty()) ViewGroup.GONE else ViewGroup.VISIBLE
+        recentSection.addView(sectionLabel("RECENTLY WATCHED"))
+        recentRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val recentScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(recentRow)
         }
-        recentRow = LinearLayout(this).apply {
+        recentSection.addView(recentScroll, LinearLayout.LayoutParams(MATCH, WRAP))
+        body.addView(recentSection, LinearLayout.LayoutParams(MATCH, WRAP))
+
+        scroll.addView(body)
+        return scroll
+    }
+
+    private fun sectionLabel(s: String): TextView = tv(s, 9f, muted).apply {
+        setTypeface(null, Typeface.BOLD)
+        letterSpacing = 0.15f
+        setPadding(dp(2), 0, 0, dp(5))
+    }
+
+    private fun menuRow(name: String, icon: String, onClick: () -> Unit): LinearLayout {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(8), dp(6), dp(8), dp(6))
+            gravity = Gravity.CENTER_VERTICAL
+            background = rounded(card, 4)
+            setPadding(dp(8), 0, dp(8), 0)
+            isFocusable = true
+            isClickable = true
+            setOnClickListener { onClick() }
         }
-        recentBar.addView(recentRow)
-        root.addView(recentBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        val iconView = tv(icon, 17f, accent).apply {
+            gravity = Gravity.CENTER
+            background = rounded(cardAlt, 3)
+        }
+        row.addView(iconView, LinearLayout.LayoutParams(dp(30), dp(30)))
+        val title = tv(name, 12f, text).apply {
+            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+            letterSpacing = 0.04f
+            setPadding(dp(10), 0, 0, 0)
+        }
+        row.addView(title, LinearLayout.LayoutParams(0, MATCH, 1f))
+        row.addView(tv("›", 21f, muted), LinearLayout.LayoutParams(WRAP, MATCH))
+        row.onFocusChangeListener = View.OnFocusChangeListener { v, focused ->
+            v.background = rounded(if (focused) accent else card, 4)
+            title.setTextColor(if (focused) Color.BLACK else text)
+            iconView.setTextColor(if (focused) Color.BLACK else accent)
+        }
+        return row
+    }
 
-        webView = WebView(this).apply {
-            setBackgroundColor(bg)
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            settings.loadsImagesAutomatically = true
-            settings.blockNetworkImage = false
-            settings.blockNetworkLoads = false
-            settings.loadWithOverviewMode = true
-            settings.useWideViewPort = true
-            settings.setSupportZoom(false)
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-            webViewClient = object : WebViewClient() {
-                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    val url = request.url.toString()
-                    if (url.contains("accounts.google.com") || url.contains("accounts.youtube.com")) {
-                        try {
-                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                            return true
-                        } catch (e: Exception) {
-                        }
-                    }
-                    val id = VideoId.extract(url)
-                    if (id != null) {
-                        openPlayer(id, url.contains("/shorts/"))
+    private fun buildSoftkeys(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundColor(softBg)
+            setPadding(dp(4), 0, dp(4), 0)
+        }
+        softLeft = softKey("MENU", Gravity.START) { showHome() }
+        softCenter = softKey("SELECT", Gravity.CENTER) {
+            val focused = currentFocus
+            if (focused != null && focused !== softCenter) focused.performClick() else focusSearch()
+        }
+        softRight = softKey("BACK", Gravity.END) { onBackPressed() }
+        bar.addView(softLeft, LinearLayout.LayoutParams(0, MATCH, 1f))
+        bar.addView(softCenter, LinearLayout.LayoutParams(0, MATCH, 1f))
+        bar.addView(softRight, LinearLayout.LayoutParams(0, MATCH, 1f))
+        return bar
+    }
+
+    private fun softKey(label: String, gravity: Int, onClick: () -> Unit): TextView =
+        tv(label, 10f, text).apply {
+            this.gravity = gravity or Gravity.CENTER_VERTICAL
+            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+            letterSpacing = 0.08f
+            setPadding(dp(6), 0, dp(6), 0)
+            isClickable = true
+            setOnClickListener { onClick() }
+        }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun buildWebView(): WebView = WebView(this).apply {
+        setBackgroundColor(bg)
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true
+        settings.databaseEnabled = true
+        settings.loadsImagesAutomatically = true
+        settings.blockNetworkImage = false
+        settings.blockNetworkLoads = false
+        settings.loadWithOverviewMode = true
+        settings.useWideViewPort = true
+        settings.setSupportZoom(false)
+        settings.javaScriptCanOpenWindowsAutomatically = true
+        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+        settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (url.contains("accounts.google.com") || url.contains("accounts.youtube.com")) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
                         return true
-                    }
-                    return !url.startsWith("http")
+                    } catch (e: Exception) { }
                 }
-            }
-            webChromeClient = object : WebChromeClient() {
-                override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                    progressBar.progress = newProgress
-                    progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+                val id = VideoId.extract(url)
+                if (id != null) {
+                    openPlayer(id, url.contains("/shorts/"))
+                    return true
                 }
+                return !url.startsWith("http")
             }
         }
-        root.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
-
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(barBg)
-            setPadding(0, dp(6), 0, dp(4))
+        webChromeClient = object : WebChromeClient() {
+            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                progressBar.progress = newProgress
+                progressBar.visibility = if (newProgress in 1..99) View.VISIBLE else View.GONE
+            }
         }
-        tabNames.forEachIndexed { index, name ->
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(0, dp(2), 0, dp(2))
-                setOnClickListener { selectTab(index) }
-            }
-            val icon = TextView(this).apply {
-                text = tabIcons[index]
-                textSize = 20f
-                gravity = Gravity.CENTER
-                setTextColor(subtleColor)
-            }
-            val label = TextView(this).apply {
-                text = name
-                textSize = 10f
-                gravity = Gravity.CENTER
-                setTextColor(subtleColor)
-                setPadding(0, dp(2), 0, 0)
-            }
-            item.addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            item.addView(label, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            bottomIcons.add(icon)
-            bottomLabels.add(label)
-            nav.addView(item, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
 
-        setContentView(root)
-
-        applyPrefs()
+    private fun showHome() {
+        browsing = false
+        webView.visibility = View.GONE
+        homeView.visibility = View.VISIBLE
+        headerTitle.text = "YOUTUBE"
+        backButton.visibility = View.GONE
+        softCenter.text = "SELECT"
         refreshRecents()
-
-        if (!handleIncoming(intent)) {
-            val start = initialUrl()
-            when {
-                start == null || start == tabUrls[0] -> selectTab(0)
-                tabUrls.contains(start) -> selectTab(tabUrls.indexOf(start))
-                else -> {
-                    highlightTab(0)
-                    webView.loadUrl(start)
-                }
-            }
-        }
+        firstRow?.requestFocus()
     }
 
-    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
-
-    private fun applyPrefs() {
-        if (!::webView.isInitialized) return
-        val autoplay = prefs().getBoolean("autoplay", true)
-        val dataSaver = prefs().getBoolean("datasaver", false)
-        webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
-        webView.settings.loadsImagesAutomatically = true
-        webView.settings.blockNetworkImage = dataSaver
-        webView.settings.blockNetworkLoads = false
+    private fun openBrowser(title: String, url: String) {
+        browsing = true
+        hideKeyboard()
+        homeView.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        headerTitle.text = title.uppercase(Locale.getDefault())
+        backButton.visibility = View.VISIBLE
+        softCenter.text = "OPEN"
+        webView.loadUrl(url)
     }
 
-    private fun initialUrl(): String? {
-        if (intent?.action == Intent.ACTION_VIEW) {
-            return intent.dataString
-        }
-        return null
+    private fun focusSearch() {
+        showHome()
+        searchBar.requestFocus()
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.showSoftInput(searchBar, InputMethodManager.SHOW_IMPLICIT)
     }
 
-    private fun handleIncoming(incoming: Intent?): Boolean {
-        if (incoming == null) return false
-        val text = incoming.getStringExtra(Intent.EXTRA_TEXT)
-        val query = incoming.getStringExtra("query")?.takeIf { it.isNotBlank() }
-        val candidate = incoming.dataString ?: text
-        val id = VideoId.extract(candidate)
-        if (id != null) {
-            openPlayer(id, candidate?.contains("/shorts/") == true)
-            return true
-        }
-        if (query != null) {
-            searchBar.setText(query)
-            doSearch(query)
-            return true
-        }
-        if (!text.isNullOrBlank()) {
-            searchBar.setText(text)
-            doSearch(text)
-            return true
-        }
-        return false
-    }
-
-    private fun selectTab(index: Int) {
-        highlightTab(index)
-        if (index == 0) refreshRecents()
-        if (index == 1) {
-            webView.settings.mediaPlaybackRequiresUserGesture = false
-        }
-        recentBar.visibility = if (index == 0 && RecentStore.list(this).isNotEmpty()) ViewGroup.VISIBLE else ViewGroup.GONE
-        webView.loadUrl(tabUrls[index])
-    }
-
-    private fun highlightTab(index: Int) {
-        bottomIcons.forEachIndexed { i, icon ->
-            val active = i == index
-            icon.setTextColor(if (active) accent else subtleColor)
-            bottomLabels[i].setTextColor(if (active) accent else subtleColor)
-            bottomLabels[i].setTypeface(null, if (active) Typeface.BOLD else Typeface.NORMAL)
-        }
+    private fun updateClock() {
+        statusTime.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
     }
 
     private fun refreshRecents() {
+        if (!::recentRow.isInitialized) return
         recentRow.removeAllViews()
         val items = RecentStore.list(this)
-        if (items.isEmpty()) {
-            recentBar.visibility = ViewGroup.GONE
-            return
-        }
+        recentSection.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
         items.forEach { id ->
-            val card = LinearLayout(this).apply {
+            val thumbCard = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), 0, dp(4), 0)
+                setPadding(dp(2), 0, dp(4), 0)
+                isFocusable = true
+                isClickable = true
                 setOnClickListener { openPlayer(id) }
             }
             val thumb = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                setBackgroundColor(Color.rgb(40, 40, 40))
+                setBackgroundColor(cardAlt)
             }
-            card.addView(thumb, LinearLayout.LayoutParams(dp(120), dp(68)))
             Glide.with(this).load("https://img.youtube.com/vi/$id/hqdefault.jpg").into(thumb)
-            val label = TextView(this).apply {
-                text = id
-                textSize = 10f
-                setTextColor(subtleColor)
-                maxLines = 1
-            }
-            card.addView(label, LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
-            recentRow.addView(card)
+            thumbCard.addView(thumb, LinearLayout.LayoutParams(dp(104), dp(58)))
+            thumbCard.addView(tv(id, 8f, muted).apply { maxLines = 1 }, LinearLayout.LayoutParams(dp(104), WRAP))
+            recentRow.addView(thumbCard)
         }
-        recentBar.visibility = ViewGroup.VISIBLE
-    }
-
-    private fun openPlayer(videoId: String, isShort: Boolean = false) {
-        RecentStore.add(this, videoId)
-        refreshRecents()
-        startActivity(Intent(this, PlayerActivity::class.java).apply {
-            putExtra("video_id", videoId)
-            putExtra("is_short", isShort)
-        })
     }
 
     private fun doSearch(q: String) {
@@ -341,19 +421,50 @@ class MainActivity : AppCompatActivity() {
             return
         }
         hideKeyboard()
-        highlightTab(0)
-        webView.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(query))
+        searchBar.setText(query)
+        openBrowser("SEARCH", "https://m.youtube.com/results?search_query=" + Uri.encode(query))
+    }
+
+    private fun openPlayer(videoId: String, isShort: Boolean = false) {
+        RecentStore.add(this, videoId)
+        refreshRecents()
+        startActivity(Intent(this, PlayerActivity::class.java).apply {
+            putExtra("video_id", videoId)
+            putExtra("is_short", isShort)
+        })
+    }
+
+    private fun handleIncoming(incoming: Intent?): Boolean {
+        if (incoming == null) return false
+        val input = incoming.dataString ?: incoming.getStringExtra(Intent.EXTRA_TEXT)
+        val query = incoming.getStringExtra("query")?.takeIf { it.isNotBlank() }
+        val id = VideoId.extract(input)
+        if (id != null) {
+            openPlayer(id, input?.contains("/shorts/") == true)
+            return true
+        }
+        if (query != null) {
+            searchBar.setText(query)
+            doSearch(query)
+            return true
+        }
+        if (!input.isNullOrBlank()) {
+            searchBar.setText(input)
+            doSearch(input)
+            return true
+        }
+        return false
     }
 
     private fun startVoiceSearch() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন কী খুঁজতে চান")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Search YouTube")
         }
         try {
             startActivityForResult(intent, VOICE_REQUEST)
         } catch (e: Exception) {
-            Toast.makeText(this, "এই ফোনে ভয়েস সার্চ নেই", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Voice search unavailable", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -370,24 +481,22 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        applyPrefs()
+        updateClock()
         refreshRecents()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (!handleIncoming(intent)) {
-            val url = intent.dataString
-            if (url != null) {
-                highlightTab(0)
-                webView.loadUrl(url)
-            }
-        }
+        if (!handleIncoming(intent)) showHome()
     }
 
     override fun onBackPressed() {
-        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+        if (browsing) {
+            if (webView.canGoBack()) webView.goBack() else showHome()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     private fun hideKeyboard() {
@@ -395,15 +504,23 @@ class MainActivity : AppCompatActivity() {
         imm.hideSoftInputFromWindow(searchBar.windowToken, 0)
     }
 
-    private fun iconButton(text: String, onClick: () -> Unit): TextView {
-        return TextView(this).apply {
-            this.text = text
-            textSize = 20f
-            setTextColor(fgColor)
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { onClick() }
+    private fun rounded(color: Int, radius: Int): GradientDrawable =
+        GradientDrawable().apply {
+            cornerRadius = dp(radius).toFloat()
+            setColor(color)
         }
+
+    private fun tv(s: String, size: Float, color: Int): TextView = TextView(this).apply {
+        text = s
+        textSize = size
+        setTextColor(color)
+        includeFontPadding = false
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    companion object {
+        private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
+        private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+    }
 }
