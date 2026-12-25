@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Gemini APK
 
 on:
   push:
@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  actions: read
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -18,41 +17,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Initialize build status
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          cat > build-status.md <<EOF
-          # Build status
-
-          | Field | Value |
-          |---|---|
-          | State | running |
-          | Current step | Starting build |
-          | Commit | \`${GITHUB_SHA}\` |
-          | Ref | \`${GITHUB_REF_NAME}\` |
-          | Started (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
-          | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
-
-          ## What is happening
-          The Masum Voice APK build is starting. This file will update automatically.
-          EOF
-          git add build-status.md
-          git diff --cached --quiet || git commit -m "ci: mark APK build as running [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-
-      - name: Create Firebase configuration
-        env:
-          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
-        run: |
-          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
-            echo "::error::GOOGLE_SERVICES_JSON secret is missing. Add it in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
-          echo "Firebase configuration created for package com.masum.voice."
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -70,107 +34,34 @@ jobs:
           set -o pipefail
           gradle assembleRelease --no-daemon 2>&1 | tee build.log
 
-      - name: Upload APK artifact
+      - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: masum-voice-release-apk
+          name: gemini-bangla-apk
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
-      - name: Delete previous releases
-        if: success()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
-            if [ -n "$tag" ]; then
-              gh release delete "$tag" --yes --cleanup-tag
-            fi
-          done
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
 
       - name: Publish GitHub Release
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.${{ github.run_number }}
-          name: Masum Voice v2.0.${{ github.run_number }}
+          tag_name: v3.0.${{ github.run_number }}
+          name: Gemini বাংলা v3.0.${{ github.run_number }}
           body: |
-            স্বয়ংক্রিয়ভাবে তৈরি Masum Voice Release APK।
+            Firebase ছাড়া শুধু Google Gemini-এর সঙ্গে কথা বলার অ্যাপ।
 
-            - Gemini Live ভয়েস কথোপকথন
+            - টেক্সট ও বাংলা ভয়েস ইনপুট
+            - Gemini-এর উত্তর পড়ে শোনায়
+            - API key শুধু ফোনে সংরক্ষিত হয়
             - Android 7 থেকে Android 17
-            - অ্যাপে কোনো Gemini API key নেই
-            - কমিট: ${{ github.sha }}
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
           generate_release_notes: true
-
-      - name: Mark build succeeded
-        if: success()
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          APK="app/build/outputs/apk/release/app-release.apk"
-          cat > build-status.md <<EOF
-          # Build status
-
-          | Field | Value |
-          |---|---|
-          | State | succeeded |
-          | Current step | completed |
-          | Commit | \`${GITHUB_SHA}\` |
-          | Ref | \`${GITHUB_REF_NAME}\` |
-          | Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
-          | APK | \`${APK}\` |
-          | Release | v2.0.$GITHUB_RUN_NUMBER |
-          | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
-
-          ## What is happening
-          Masum Voice APK built successfully and was published as a GitHub Release.
-          EOF
-          git add build-status.md
-          git diff --cached --quiet || git commit -m "ci: mark APK build as succeeded [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-
-      - name: Mark build failed
-        if: failure()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          FAILED_STEPS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs" --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ")' 2>/dev/null || true)
-          if [ -z "$FAILED_STEPS" ]; then
-            FAILED_STEPS="Unknown (could not read failed step)"
-          fi
-          LOG_FILE="$GITHUB_WORKSPACE/build.log"
-          {
-            echo "# Build status"
-            echo ""
-            echo "| Field | Value |"
-            echo "|---|---|"
-            echo "| State | failed |"
-            echo "| Current step | failed |"
-            echo "| Failed step | \`$FAILED_STEPS\` |"
-            echo "| Commit | \`$GITHUB_SHA\` |"
-            echo "| Ref | \`$GITHUB_REF_NAME\` |"
-            echo "| Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
-            echo "| Run | $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID |"
-            echo ""
-            echo "## What is happening"
-            echo "The Masum Voice APK build failed. See the details below."
-            echo ""
-            echo "## Build log tail (last 120 lines)"
-            echo '\`\`\`text'
-            if [ -f "$LOG_FILE" ]; then
-              tail -n 120 "$LOG_FILE"
-            else
-              echo "build.log was not created."
-              echo "The build failed before the 'Build release APK' step."
-              echo "Failed step(s): $FAILED_STEPS"
-            fi
-            echo '\`\`\`'
-          } > build-status.md
-          git add build-status.md
-          git diff --cached --quiet || git commit -m "ci: mark APK build as failed [skip ci]"
-          git pull --rebase origin "${GITHUB_REF_NAME}" || true
-          git push origin "HEAD:${GITHUB_REF_NAME}" || true
