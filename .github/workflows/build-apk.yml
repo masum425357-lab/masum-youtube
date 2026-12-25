@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: android-apk-${{ github.ref }}
@@ -134,7 +135,13 @@ jobs:
 
       - name: Mark build failed
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          FAILED_STEPS=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/jobs" --jq '[.jobs[].steps[] | select(.conclusion == "failure") | .name] | join(", ")' 2>/dev/null || true)
+          if [ -z "$FAILED_STEPS" ]; then
+            FAILED_STEPS="Unknown (could not read failed step)"
+          fi
           LOG_FILE="$GITHUB_WORKSPACE/build.log"
           {
             echo "# Build status"
@@ -143,17 +150,24 @@ jobs:
             echo "|---|---|"
             echo "| State | failed |"
             echo "| Current step | failed |"
+            echo "| Failed step | \`$FAILED_STEPS\` |"
             echo "| Commit | \`$GITHUB_SHA\` |"
             echo "| Ref | \`$GITHUB_REF_NAME\` |"
             echo "| Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
             echo "| Run | $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID |"
             echo ""
             echo "## What is happening"
-            echo "The Masum Voice APK build failed. See the log tail below."
+            echo "The Masum Voice APK build failed. See the details below."
             echo ""
             echo "## Build log tail (last 120 lines)"
             echo '\`\`\`text'
-            tail -n 120 "$LOG_FILE" 2>/dev/null || echo "Log could not be read automatically."
+            if [ -f "$LOG_FILE" ]; then
+              tail -n 120 "$LOG_FILE"
+            else
+              echo "build.log was not created."
+              echo "The build failed before the 'Build release APK' step."
+              echo "Failed step(s): $FAILED_STEPS"
+            fi
             echo '\`\`\`'
           } > build-status.md
           git add build-status.md
