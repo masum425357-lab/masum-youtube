@@ -115,7 +115,6 @@ class MainActivity : AppCompatActivity() {
             settings.useWideViewPort = true
             settings.setSupportZoom(false)
             settings.userAgentString = "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-            applyPrefs()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url.toString()
@@ -163,6 +162,8 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(root)
 
+        applyPrefs()
+
         val start = initialUrl()
         when {
             start == null || start == tabUrls[0] -> selectTab(0)
@@ -177,6 +178,7 @@ class MainActivity : AppCompatActivity() {
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun applyPrefs() {
+        if (!::webView.isInitialized) return
         val autoplay = prefs().getBoolean("autoplay", true)
         val dataSaver = prefs().getBoolean("datasaver", false)
         webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
