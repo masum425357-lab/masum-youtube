@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.YouTube" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#0C0D0F</item>
-        <item name="android:statusBarColor">#000000</item>
-        <item name="android:windowFullscreen">true</item>
-        <item name="android:fontFamily">sans-serif-condensed</item>
-        <item name="colorPrimary">#FF5C00</item>
-        <item name="colorAccent">#FF5C00</item>
+    <style name="Theme.MasumVoice" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">#0C0D14</item>
+        <item name="android:statusBarColor">#0C0D14</item>
+        <item name="android:navigationBarColor">#0C0D14</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="colorPrimary">#7C5CFF</item>
+        <item name="colorAccent">#52C49C</item>
     </style>
 </resources>

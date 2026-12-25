@@ -1,18 +1,22 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    id("com.google.gms.google-services")
 }
 
 android {
     namespace = "com.masum.youtube"
-    compileSdk = 34
+    compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.google.youtube"
-        minSdk = 21
-        targetSdk = 34
-        versionCode = 5
-        versionName = "1.0.11"
+        applicationId = "com.masum.voice"
+        minSdk = 24
+        targetSdk = 37
+        versionCode = 7
+        versionName = "2.1.0"
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -22,17 +26,21 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
     }
 }
 
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-ai")
+    implementation("com.google.firebase:firebase-appcheck-debug")
+
     implementation("com.github.bumptech.glide:glide:4.16.0")
 }
