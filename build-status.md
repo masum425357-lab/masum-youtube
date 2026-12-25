@@ -2,14 +2,12 @@
 
 | Field | Value |
 |---|---|
-| State | succeeded |
-| Current step | completed |
-| Commit | `f26080b6375214c4494f014344a3fcff749acf62` |
+| State | running |
+| Current step | Building APK |
+| Commit | `0e6358e2232d28eca9a766483fad91d29d233ebe` |
 | Ref | `main` |
-| Updated (UTC) | 2026-12-25T20:38:15Z |
-| APK | `app/build/outputs/apk/release/app-release.apk` |
-| Release | v1.0.18 |
-| Run | https://github.com/masum425357-lab/masum-youtube/actions/runs/51844593042 |
+| Started (UTC) | 2026-12-25T20:54:07Z |
+| Run | https://github.com/masum425357-lab/masum-youtube/actions/runs/51846555649 |
 
 ## What is happening
-Release APK built successfully and was published as a GitHub Release.
+The APK build is running. This file will update automatically.
