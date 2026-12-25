@@ -19,16 +19,20 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.bumptech.glide.Glide
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var webView: WebView
     private lateinit var searchBar: EditText
+    private lateinit var recentBar: HorizontalScrollView
+    private lateinit var recentRow: LinearLayout
     private val bottomTabs = mutableListOf<TextView>()
     private var fgColor = Color.WHITE
     private var subtleColor = Color.rgb(170, 170, 170)
@@ -101,6 +105,17 @@ class MainActivity : AppCompatActivity() {
 
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
+        recentBar = HorizontalScrollView(this).apply {
+            setBackgroundColor(barBg)
+            visibility = if (RecentStore.list(this@MainActivity).isEmpty()) ViewGroup.GONE else ViewGroup.VISIBLE
+        }
+        recentRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        recentBar.addView(recentRow)
+        root.addView(recentBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
         webView = WebView(this).apply {
             setBackgroundColor(bg)
             settings.javaScriptEnabled = true
@@ -118,6 +133,11 @@ class MainActivity : AppCompatActivity() {
                             return true
                         } catch (e: Exception) {
                         }
+                    }
+                    val id = VideoId.extract(url)
+                    if (id != null) {
+                        openPlayer(id)
+                        return true
                     }
                     return !url.startsWith("http")
                 }
@@ -148,14 +168,20 @@ class MainActivity : AppCompatActivity() {
         setContentView(root)
 
         applyPrefs()
+        refreshRecents()
 
-        val start = initialUrl()
-        when {
-            start == null || start == tabUrls[0] -> selectTab(0)
-            tabUrls.contains(start) -> selectTab(tabUrls.indexOf(start))
-            else -> {
-                highlightTab(0)
-                webView.loadUrl(start)
+        val incomingId = VideoId.extract(intent?.dataString)
+        if (incomingId != null) {
+            openPlayer(incomingId)
+        } else {
+            val start = initialUrl()
+            when {
+                start == null || start == tabUrls[0] -> selectTab(0)
+                tabUrls.contains(start) -> selectTab(tabUrls.indexOf(start))
+                else -> {
+                    highlightTab(0)
+                    webView.loadUrl(start)
+                }
             }
         }
     }
@@ -179,6 +205,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun selectTab(index: Int) {
         highlightTab(index)
+        if (index == 0) refreshRecents()
+        recentBar.visibility = if (index == 0 && RecentStore.list(this).isNotEmpty()) ViewGroup.VISIBLE else ViewGroup.GONE
         webView.loadUrl(tabUrls[index])
     }
 
@@ -187,6 +215,45 @@ class MainActivity : AppCompatActivity() {
             tv.setTextColor(if (i == index) fgColor else subtleColor)
             tv.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
         }
+    }
+
+    private fun refreshRecents() {
+        recentRow.removeAllViews()
+        val items = RecentStore.list(this)
+        if (items.isEmpty()) {
+            recentBar.visibility = ViewGroup.GONE
+            return
+        }
+        items.forEach { id ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(4), 0, dp(4), 0)
+                setOnClickListener { openPlayer(id) }
+            }
+            val thumb = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.rgb(40, 40, 40))
+            }
+            card.addView(thumb, LinearLayout.LayoutParams(dp(120), dp(68)))
+            Glide.with(this).load("https://img.youtube.com/vi/$id/hqdefault.jpg").into(thumb)
+            val label = TextView(this).apply {
+                text = id
+                textSize = 10f
+                setTextColor(subtleColor)
+                maxLines = 1
+            }
+            card.addView(label, LinearLayout.LayoutParams(dp(120), ViewGroup.LayoutParams.WRAP_CONTENT))
+            recentRow.addView(card)
+        }
+        recentBar.visibility = ViewGroup.VISIBLE
+    }
+
+    private fun openPlayer(videoId: String) {
+        RecentStore.add(this, videoId)
+        refreshRecents()
+        startActivity(Intent(this, PlayerActivity::class.java).apply {
+            putExtra("video_id", videoId)
+        })
     }
 
     private fun doSearch(q: String) {
@@ -223,14 +290,20 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyPrefs()
+        refreshRecents()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_VIEW) {
             setIntent(intent)
-            highlightTab(0)
-            webView.loadUrl(intent.dataString ?: tabUrls[0])
+            val id = VideoId.extract(intent.dataString)
+            if (id != null) {
+                openPlayer(id)
+            } else {
+                highlightTab(0)
+                webView.loadUrl(intent.dataString ?: tabUrls[0])
+            }
         }
     }
 

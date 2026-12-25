@@ -11,8 +11,8 @@ android {
         applicationId = "com.google.android.youtube"
         minSdk = 21
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.0.9"
+        versionCode = 4
+        versionName = "1.0.10"
     }
 
     buildTypes {
@@ -34,4 +34,5 @@ android {
 dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("com.github.bumptech.glide:glide:4.16.0")
 }
