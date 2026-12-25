@@ -115,7 +115,7 @@ class PlayerActivity : AppCompatActivity() {
             text = "PLAY"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(text)
+            setTextColor(this@PlayerActivity.text)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
             letterSpacing = 0.12f
             setPadding(0, dp(7), 0, 0)
@@ -152,7 +152,7 @@ class PlayerActivity : AppCompatActivity() {
             text = "NOW PLAYING"
             textSize = 10f
             gravity = Gravity.CENTER
-            setTextColor(text)
+            setTextColor(this@PlayerActivity.text)
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(TextView(this).apply {
             text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -174,14 +174,14 @@ class PlayerActivity : AppCompatActivity() {
             text = "‹"
             textSize = 28f
             gravity = Gravity.CENTER
-            setTextColor(text)
+            setTextColor(this@PlayerActivity.text)
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(40), MATCH))
         bar.addView(TextView(this).apply {
             text = "YOUTUBE PLAYER"
             textSize = 14f
             gravity = Gravity.CENTER
-            setTextColor(text)
+            setTextColor(this@PlayerActivity.text)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
             letterSpacing = 0.08f
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
@@ -209,7 +209,7 @@ class PlayerActivity : AppCompatActivity() {
         text = label
         textSize = 10f
         gravity = Gravity.CENTER
-        setTextColor(text)
+        setTextColor(this@PlayerActivity.text)
         setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
         letterSpacing = 0.08f
         setOnClickListener { action() }

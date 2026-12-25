@@ -74,7 +74,7 @@ class SettingsActivity : AppCompatActivity() {
             text = "▂▄▆"; textSize = 10f; setTextColor(accent)
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(TextView(this).apply {
-            text = "SETTINGS"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(text)
+            text = "SETTINGS"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(this@SettingsActivity.text)
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(TextView(this).apply {
             text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
@@ -91,11 +91,11 @@ class SettingsActivity : AppCompatActivity() {
             setPadding(dp(4), 0, dp(4), 0)
         }
         bar.addView(TextView(this).apply {
-            text = "‹"; textSize = 28f; gravity = Gravity.CENTER; setTextColor(text)
+            text = "‹"; textSize = 28f; gravity = Gravity.CENTER; setTextColor(this@SettingsActivity.text)
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(dp(40), MATCH))
         bar.addView(TextView(this).apply {
-            text = "SETTINGS"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(text)
+            text = "SETTINGS"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(this@SettingsActivity.text)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD)); letterSpacing = 0.08f
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(View(this), LinearLayout.LayoutParams(dp(40), MATCH))
@@ -117,7 +117,7 @@ class SettingsActivity : AppCompatActivity() {
             isFocusable = true
         }
         row.addView(TextView(this).apply {
-            text = title; textSize = 12f; setTextColor(text)
+            text = title; textSize = 12f; setTextColor(this@SettingsActivity.text)
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         val cb = CheckBox(this).apply {
             isChecked = prefs.getBoolean(key, def)
@@ -144,7 +144,7 @@ class SettingsActivity : AppCompatActivity() {
             isClickable = true
             setOnClickListener { action() }
             addView(TextView(this@SettingsActivity).apply {
-                text = title; textSize = 12f; setTextColor(text)
+                text = title; textSize = 12f; setTextColor(this@SettingsActivity.text)
             }, LinearLayout.LayoutParams(0, MATCH, 1f))
             addView(TextView(this@SettingsActivity).apply {
                 text = "›"; textSize = 21f; setTextColor(muted); gravity = Gravity.CENTER
@@ -158,11 +158,11 @@ class SettingsActivity : AppCompatActivity() {
             setBackgroundColor(Color.rgb(5, 6, 8))
         }
         bar.addView(TextView(this).apply {
-            text = "SELECT"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(text)
+            text = "SELECT"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(this@SettingsActivity.text)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
         }, LinearLayout.LayoutParams(0, MATCH, 1f))
         bar.addView(TextView(this).apply {
-            text = "BACK"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(text)
+            text = "BACK"; textSize = 10f; gravity = Gravity.CENTER; setTextColor(this@SettingsActivity.text)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
             setOnClickListener { finish() }
         }, LinearLayout.LayoutParams(0, MATCH, 1f))

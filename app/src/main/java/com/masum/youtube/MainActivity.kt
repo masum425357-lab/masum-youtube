@@ -197,7 +197,7 @@ class MainActivity : AppCompatActivity() {
         searchBar = EditText(this).apply {
             hint = "Search YouTube"
             setHintTextColor(muted)
-            setTextColor(text)
+            setTextColor(this@MainActivity.text)
             textSize = 13f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
