@@ -136,7 +136,7 @@ class MainActivity : AppCompatActivity() {
                     }
                     val id = VideoId.extract(url)
                     if (id != null) {
-                        openPlayer(id)
+                        openPlayer(id, url.contains("/shorts/"))
                         return true
                     }
                     return !url.startsWith("http")
@@ -172,7 +172,7 @@ class MainActivity : AppCompatActivity() {
 
         val incomingId = VideoId.extract(intent?.dataString)
         if (incomingId != null) {
-            openPlayer(incomingId)
+            openPlayer(incomingId, intent?.dataString?.contains("/shorts/") == true)
         } else {
             val start = initialUrl()
             when {
@@ -206,6 +206,9 @@ class MainActivity : AppCompatActivity() {
     private fun selectTab(index: Int) {
         highlightTab(index)
         if (index == 0) refreshRecents()
+        if (index == 1) {
+            webView.settings.mediaPlaybackRequiresUserGesture = false
+        }
         recentBar.visibility = if (index == 0 && RecentStore.list(this).isNotEmpty()) ViewGroup.VISIBLE else ViewGroup.GONE
         webView.loadUrl(tabUrls[index])
     }
@@ -248,11 +251,12 @@ class MainActivity : AppCompatActivity() {
         recentBar.visibility = ViewGroup.VISIBLE
     }
 
-    private fun openPlayer(videoId: String) {
+    private fun openPlayer(videoId: String, isShort: Boolean = false) {
         RecentStore.add(this, videoId)
         refreshRecents()
         startActivity(Intent(this, PlayerActivity::class.java).apply {
             putExtra("video_id", videoId)
+            putExtra("is_short", isShort)
         })
     }
 
@@ -299,7 +303,7 @@ class MainActivity : AppCompatActivity() {
             setIntent(intent)
             val id = VideoId.extract(intent.dataString)
             if (id != null) {
-                openPlayer(id)
+                openPlayer(id, intent.dataString?.contains("/shorts/") == true)
             } else {
                 highlightTab(0)
                 webView.loadUrl(intent.dataString ?: tabUrls[0])
