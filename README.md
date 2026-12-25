@@ -1,35 +1,38 @@
-# Masum Voice
+# Gemini বাংলা
 
-A real-time Bengali voice companion and storyteller for Android, powered by the Gemini Live API through Firebase AI Logic.
+An Android Bengali voice assistant and chat app powered by the Gemini API.
 
 ## What it does
 
-- Talk naturally with Masum, a warm and expressive Bengali storyteller.
-- Ask for a story, continue it across turns, or have an open conversation.
-- Uses Gemini Live native audio for low-latency, emotional speech.
-- Keeps the Gemini API key off the device. Firebase AI Logic authorizes requests server-side.
-- Runs on Android 7 (API 24) through Android 17 (API 37).
+- Chat with Gemini in Bengali using text or voice input.
+- Reads Gemini replies aloud using Android Text-to-Speech in Bengali (bn-BD) when available.
+- Uses the Gemini 2.5 Flash model through the Gemini REST API.
+- Stores the Gemini API key locally on the device.
 
-## Firebase setup
+## API key setup
 
-This app needs a Firebase project before it can connect to Gemini Live:
+This app requires a Gemini API key. The app does not use Firebase AI Logic and does not include a server-side proxy.
 
-1. Create a Firebase project and register the Android app with package name `com.masum.voice`.
-2. Enable AI Logic and choose the Gemini Developer API backend.
-3. Turn on App Check. For local development, register the debug App Check token shown in Logcat.
-4. Download `google-services.json` and place it in the `app/` directory.
-5. Enable the Gemini Developer API and verify that the `gemini-4-live` model is available to your project.
+1. Open Google AI Studio and create a Gemini API key.
+2. Install and open the app.
+3. Tap the **API Key** button.
+4. Paste the key and tap **সেভ করুন**.
 
-No Gemini API key is placed in the Android app. Firebase AI Logic handles authorization with a Google-managed backend service.
+The key is stored in the app's private SharedPreferences storage and is sent directly to the Gemini API with each request. Do not commit a real API key to this repository.
 
 ## Privacy and requirements
 
-- An internet connection is required for every voice session.
-- Microphone audio is streamed to Gemini Live while a conversation is active.
-- The app requests only internet, network-state and microphone permissions.
+- An internet connection is required for every Gemini request.
+- Voice input uses Android's speech recognition and requires microphone permission.
+- Prompts are sent to Google's Gemini API for processing.
 
 ## Build
 
 ```bash
 ./gradlew assembleDebug
 ```
+
+## Package
+
+- Application ID: `com.masum.voice`
+- Kotlin package: `com.masum.youtube`
