@@ -68,7 +68,7 @@ class MainActivity : AppCompatActivity() {
             setHintTextColor(Color.rgb(150, 150, 150))
             setTextColor(Color.WHITE)
             textSize = 15f
-            singleLine = true
+            setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setBackgroundColor(Color.rgb(35, 35, 35))
