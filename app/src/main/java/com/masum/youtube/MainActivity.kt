@@ -16,6 +16,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -120,10 +121,16 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(bg)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.loadsImagesAutomatically = true
+            settings.blockNetworkImage = false
+            settings.blockNetworkLoads = false
             settings.loadWithOverviewMode = true
             settings.useWideViewPort = true
             settings.setSupportZoom(false)
-            settings.userAgentString = "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
+            settings.userAgentString = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url.toString()
@@ -193,7 +200,9 @@ class MainActivity : AppCompatActivity() {
         val autoplay = prefs().getBoolean("autoplay", true)
         val dataSaver = prefs().getBoolean("datasaver", false)
         webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
+        webView.settings.loadsImagesAutomatically = true
         webView.settings.blockNetworkImage = dataSaver
+        webView.settings.blockNetworkLoads = false
     }
 
     private fun initialUrl(): String? {
