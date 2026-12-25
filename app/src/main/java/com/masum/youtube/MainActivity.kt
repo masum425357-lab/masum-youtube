@@ -100,7 +100,15 @@ class MainActivity : AppCompatActivity() {
             applyPrefs()
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                    return !request.url.toString().startsWith("http")
+                    val url = request.url.toString()
+                    if (url.contains("accounts.google.com") || url.contains("accounts.youtube.com")) {
+                        try {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            return true
+                        } catch (e: Exception) {
+                        }
+                    }
+                    return !url.startsWith("http")
                 }
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                     if (prefs().getBoolean("adblock", true)) {
