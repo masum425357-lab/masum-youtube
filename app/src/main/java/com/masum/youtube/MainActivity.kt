@@ -16,7 +16,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
@@ -25,7 +24,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import java.io.ByteArrayInputStream
 
 class MainActivity : AppCompatActivity() {
 
@@ -42,10 +40,6 @@ class MainActivity : AppCompatActivity() {
         "https://m.youtube.com/upload",
         "https://m.youtube.com/feed/subscriptions",
         "https://m.youtube.com/feed/you"
-    )
-    private val adHosts = listOf(
-        "doubleclick.net", "googleadservices.com", "googlesyndication.com",
-        "adservice.google.com", "pagead2.googlesyndication.com"
     )
     private val VOICE_REQUEST = 101
     private val PREFS = "yt_prefs"
@@ -126,15 +120,6 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                     return !url.startsWith("http")
-                }
-                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-                    if (prefs().getBoolean("adblock", true)) {
-                        val host = request.url.host ?: ""
-                        if (adHosts.any { host.contains(it) }) {
-                            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
-                        }
-                    }
-                    return super.shouldInterceptRequest(view, request)
                 }
             }
             webChromeClient = WebChromeClient()
@@ -243,6 +228,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.action == Intent.ACTION_VIEW) {
+            setIntent(intent)
             highlightTab(0)
             webView.loadUrl(intent.dataString ?: tabUrls[0])
         }

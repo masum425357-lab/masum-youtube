@@ -1,6 +1,5 @@
 package com.masum.youtube
 
-import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
@@ -35,7 +34,6 @@ class SettingsActivity : AppCompatActivity() {
 
         addToggle(root, prefs, "autoplay", "অটোপ্লে", true)
         addToggle(root, prefs, "autonext", "অটো-নেক্সট", true)
-        addToggle(root, prefs, "adblock", "অ্যাড-ব্লক", true)
         addToggle(root, prefs, "datasaver", "ডেটা সেভার", false)
 
         val clear = Button(this).apply {
