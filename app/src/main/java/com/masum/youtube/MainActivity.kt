@@ -63,6 +63,12 @@ class MainActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
+        val logo = android.widget.ImageView(this).apply {
+            setImageResource(R.drawable.ic_youtube_logo)
+            setPadding(0, 0, dp(8), 0)
+        }
+        topBar.addView(logo, LinearLayout.LayoutParams(dp(32), dp(24)))
+
         searchBar = EditText(this).apply {
             hint = "YouTube-এ খুঁজুন"
             setHintTextColor(Color.rgb(150, 150, 150))
@@ -159,9 +165,8 @@ class MainActivity : AppCompatActivity() {
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun applyPrefs() {
-        val autoplay = prefs().getBoolean("autoplay", true)
         val dataSaver = prefs().getBoolean("datasaver", false)
-        webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
+        webView.settings.mediaPlaybackRequiresUserGesture = false
         webView.settings.blockNetworkImage = dataSaver
     }
 
