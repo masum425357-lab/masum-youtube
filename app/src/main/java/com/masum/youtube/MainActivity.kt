@@ -19,6 +19,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -30,6 +31,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var searchBar: EditText
     private val bottomTabs = mutableListOf<TextView>()
+    private var appliedDark = true
+    private var fgColor = Color.WHITE
+    private var subtleColor = Color.rgb(170, 170, 170)
 
     private val tabNames = listOf("হোম", "শর্টস", "ক্রিয়েট", "সাবস্ক্রাইব", "আপনি")
     private val tabUrls = listOf(
@@ -49,21 +53,30 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.BLACK
+
+        val dark = prefs().getBoolean("dark", true)
+        appliedDark = dark
+        val bg = if (dark) Color.BLACK else Color.WHITE
+        val barBg = if (dark) Color.rgb(15, 15, 15) else Color.rgb(240, 240, 240)
+        fgColor = if (dark) Color.WHITE else Color.BLACK
+        subtleColor = if (dark) Color.rgb(170, 170, 170) else Color.rgb(70, 70, 70)
+        val fieldBg = if (dark) Color.rgb(35, 35, 35) else Color.rgb(225, 225, 225)
+
+        window.statusBarColor = barBg
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(bg)
         }
 
         val topBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.rgb(15, 15, 15))
+            setBackgroundColor(barBg)
             setPadding(dp(8), dp(8), dp(8), dp(8))
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val logo = android.widget.ImageView(this).apply {
+        val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_youtube_logo)
             setPadding(0, 0, dp(8), 0)
         }
@@ -71,13 +84,13 @@ class MainActivity : AppCompatActivity() {
 
         searchBar = EditText(this).apply {
             hint = "YouTube-এ খুঁজুন"
-            setHintTextColor(Color.rgb(150, 150, 150))
-            setTextColor(Color.WHITE)
+            setHintTextColor(subtleColor)
+            setTextColor(fgColor)
             textSize = 15f
             setSingleLine(true)
             inputType = InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setBackgroundColor(Color.rgb(35, 35, 35))
+            setBackgroundColor(fieldBg)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnEditorActionListener { _, actionId, _ ->
                 if (actionId == EditorInfo.IME_ACTION_SEARCH) {
@@ -96,7 +109,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 
         webView = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(bg)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.loadWithOverviewMode = true
@@ -132,7 +145,7 @@ class MainActivity : AppCompatActivity() {
 
         val nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.rgb(15, 15, 15))
+            setBackgroundColor(barBg)
             setPadding(0, dp(6), 0, dp(6))
         }
         tabNames.forEachIndexed { index, name ->
@@ -140,7 +153,7 @@ class MainActivity : AppCompatActivity() {
                 text = name
                 textSize = 11f
                 gravity = Gravity.CENTER
-                setTextColor(Color.rgb(170, 170, 170))
+                setTextColor(subtleColor)
                 setPadding(0, dp(6), 0, dp(6))
                 setOnClickListener { selectTab(index) }
             }
@@ -165,8 +178,9 @@ class MainActivity : AppCompatActivity() {
     private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun applyPrefs() {
+        val autoplay = prefs().getBoolean("autoplay", true)
         val dataSaver = prefs().getBoolean("datasaver", false)
-        webView.settings.mediaPlaybackRequiresUserGesture = false
+        webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
         webView.settings.blockNetworkImage = dataSaver
     }
 
@@ -184,7 +198,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun highlightTab(index: Int) {
         bottomTabs.forEachIndexed { i, tv ->
-            tv.setTextColor(if (i == index) Color.WHITE else Color.rgb(170, 170, 170))
+            tv.setTextColor(if (i == index) fgColor else subtleColor)
             tv.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
         }
     }
@@ -223,6 +237,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyPrefs()
+        if (prefs().getBoolean("dark", true) != appliedDark) recreate()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -246,7 +261,7 @@ class MainActivity : AppCompatActivity() {
         return TextView(this).apply {
             this.text = text
             textSize = 20f
-            setTextColor(Color.WHITE)
+            setTextColor(fgColor)
             setPadding(dp(12), dp(8), dp(12), dp(8))
             setOnClickListener { onClick() }
         }
