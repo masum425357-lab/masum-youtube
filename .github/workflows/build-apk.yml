@@ -1,0 +1,150 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Initialize build status
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          cat > build-status.md <<EOF
+          # Build status
+
+          | Field | Value |
+          |---|---|
+          | State | running |
+          | Current step | Building APK |
+          | Commit | \`${GITHUB_SHA}\` |
+          | Ref | \`${GITHUB_REF_NAME}\` |
+          | Started (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
+          | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
+
+          ## What is happening
+          The APK build is running. This file will update automatically.
+          EOF
+          git add build-status.md
+          git diff --cached --quiet || git commit -m "ci: mark APK build as running [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: masum-youtube-release-apk
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+
+      - name: Delete previous releases
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName --jq '.[].tagName' | while read -r tag; do
+            if [ -n "$tag" ]; then
+              gh release delete "$tag" --yes --cleanup-tag
+            fi
+          done
+
+      - name: Publish GitHub Release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: YouTube v1.0.${{ github.run_number }}
+          body: |
+            স্বয়ংক্রিয়ভাবে তৈরি YouTube Release APK।
+
+            - সংস্করণ: 1.0.${{ github.run_number }}
+            - কমিট: ${{ github.sha }}
+            - নিচের APK ফাইলটি ডাউনলোড করে ইনস্টল করুন।
+          files: app/build/outputs/apk/release/app-release.apk
+          make_latest: true
+          generate_release_notes: true
+
+      - name: Mark build succeeded
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          cat > build-status.md <<EOF
+          # Build status
+
+          | Field | Value |
+          |---|---|
+          | State | succeeded |
+          | Current step | completed |
+          | Commit | \`${GITHUB_SHA}\` |
+          | Ref | \`${GITHUB_REF_NAME}\` |
+          | Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |
+          | APK | \`${APK}\` |
+          | Release | v1.0.$GITHUB_RUN_NUMBER |
+          | Run | ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} |
+
+          ## What is happening
+          Release APK built successfully and was published as a GitHub Release.
+          EOF
+          git add build-status.md
+          git diff --cached --quiet || git commit -m "ci: mark APK build as succeeded [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}"
+
+      - name: Mark build failed
+        if: failure()
+        run: |
+          LOG_FILE="$GITHUB_WORKSPACE/build.log"
+          {
+            echo "# Build status"
+            echo ""
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| State | failed |"
+            echo "| Current step | failed |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| Ref | \`$GITHUB_REF_NAME\` |"
+            echo "| Updated (UTC) | $(date -u +%Y-%m-%dT%H:%M:%SZ) |"
+            echo "| Run | $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID |"
+            echo ""
+            echo "## What is happening"
+            echo "The APK build failed. See the log tail below."
+            echo ""
+            echo "## Build log tail (last 120 lines)"
+            echo '\`\`\`text'
+            tail -n 120 "$LOG_FILE" 2>/dev/null || echo "Log could not be read automatically."
+            echo '\`\`\`'
+          } > build-status.md
+          git add build-status.md
+          git diff --cached --quiet || git commit -m "ci: mark APK build as failed [skip ci]"
+          git pull --rebase origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true

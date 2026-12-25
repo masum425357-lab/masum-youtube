@@ -1,0 +1,243 @@
+package com.masum.youtube
+
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.os.Bundle
+import android.speech.RecognizerIntent
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import java.io.ByteArrayInputStream
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var webView: WebView
+    private lateinit var searchBar: EditText
+    private val bottomTabs = mutableListOf<TextView>()
+
+    private val tabNames = listOf("হোম", "শর্টস", "ক্রিয়েট", "সাবস্ক্রাইব", "আপনি")
+    private val tabUrls = listOf(
+        "https://m.youtube.com",
+        "https://m.youtube.com/shorts",
+        "https://m.youtube.com/upload",
+        "https://m.youtube.com/feed/subscriptions",
+        "https://m.youtube.com/feed/you"
+    )
+    private val adHosts = listOf(
+        "doubleclick.net", "googleadservices.com", "googlesyndication.com",
+        "adservice.google.com", "pagead2.googlesyndication.com"
+    )
+    private val VOICE_REQUEST = 101
+    private val PREFS = "yt_prefs"
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.BLACK
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(Color.BLACK)
+        }
+
+        val topBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(15, 15, 15))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        searchBar = EditText(this).apply {
+            hint = "YouTube-এ খুঁজুন"
+            setHintTextColor(Color.rgb(150, 150, 150))
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            singleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT
+            imeOptions = EditorInfo.IME_ACTION_SEARCH
+            setBackgroundColor(Color.rgb(35, 35, 35))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnEditorActionListener { _, actionId, _ ->
+                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                    doSearch(text.toString())
+                    true
+                } else false
+            }
+        }
+        topBar.addView(searchBar, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+
+        topBar.addView(iconButton("\uD83C\uDFA4") { startVoiceSearch() })
+        topBar.addView(iconButton("\u2699") {
+            startActivity(Intent(this, SettingsActivity::class.java))
+        })
+
+        root.addView(topBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        webView = WebView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.loadWithOverviewMode = true
+            settings.useWideViewPort = true
+            settings.setSupportZoom(false)
+            settings.userAgentString = "Mozilla/5.0 (Linux; Android 12; SM-G991B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            applyPrefs()
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    return !request.url.toString().startsWith("http")
+                }
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (prefs().getBoolean("adblock", true)) {
+                        val host = request.url.host ?: ""
+                        if (adHosts.any { host.contains(it) }) {
+                            return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
+                        }
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+            }
+            webChromeClient = WebChromeClient()
+        }
+        root.addView(webView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setBackgroundColor(Color.rgb(15, 15, 15))
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        tabNames.forEachIndexed { index, name ->
+            val tv = TextView(this).apply {
+                text = name
+                textSize = 11f
+                gravity = Gravity.CENTER
+                setTextColor(Color.rgb(170, 170, 170))
+                setPadding(0, dp(6), 0, dp(6))
+                setOnClickListener { selectTab(index) }
+            }
+            bottomTabs.add(tv)
+            nav.addView(tv, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        root.addView(nav, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        setContentView(root)
+
+        val start = initialUrl()
+        when {
+            start == null || start == tabUrls[0] -> selectTab(0)
+            tabUrls.contains(start) -> selectTab(tabUrls.indexOf(start))
+            else -> {
+                highlightTab(0)
+                webView.loadUrl(start)
+            }
+        }
+    }
+
+    private fun prefs() = getSharedPreferences(PREFS, MODE_PRIVATE)
+
+    private fun applyPrefs() {
+        val autoplay = prefs().getBoolean("autoplay", true)
+        val dataSaver = prefs().getBoolean("datasaver", false)
+        webView.settings.mediaPlaybackRequiresUserGesture = !autoplay
+        webView.settings.blockNetworkImage = dataSaver
+    }
+
+    private fun initialUrl(): String? {
+        if (intent?.action == Intent.ACTION_VIEW) {
+            return intent.dataString
+        }
+        return null
+    }
+
+    private fun selectTab(index: Int) {
+        highlightTab(index)
+        webView.loadUrl(tabUrls[index])
+    }
+
+    private fun highlightTab(index: Int) {
+        bottomTabs.forEachIndexed { i, tv ->
+            tv.setTextColor(if (i == index) Color.WHITE else Color.rgb(170, 170, 170))
+            tv.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
+        }
+    }
+
+    private fun doSearch(q: String) {
+        val query = q.trim()
+        if (query.isEmpty()) return
+        hideKeyboard()
+        highlightTab(0)
+        webView.loadUrl("https://m.youtube.com/results?search_query=" + Uri.encode(query))
+    }
+
+    private fun startVoiceSearch() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "বলুন কী খুঁজতে চান")
+        }
+        try {
+            startActivityForResult(intent, VOICE_REQUEST)
+        } catch (e: Exception) {
+            Toast.makeText(this, "এই ফোনে ভয়েস সার্চ নেই", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == VOICE_REQUEST && resultCode == Activity.RESULT_OK) {
+            val results = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            if (!results.isNullOrEmpty()) {
+                searchBar.setText(results[0])
+                doSearch(results[0])
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyPrefs()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == Intent.ACTION_VIEW) {
+            highlightTab(0)
+            webView.loadUrl(intent.dataString ?: tabUrls[0])
+        }
+    }
+
+    override fun onBackPressed() {
+        if (webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(searchBar.windowToken, 0)
+    }
+
+    private fun iconButton(text: String, onClick: () -> Unit): TextView {
+        return TextView(this).apply {
+            this.text = text
+            textSize = 20f
+            setTextColor(Color.WHITE)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            setOnClickListener { onClick() }
+        }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+}
