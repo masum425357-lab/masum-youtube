@@ -3,6 +3,7 @@ package com.masum.youtube
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -31,7 +32,6 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private lateinit var searchBar: EditText
     private val bottomTabs = mutableListOf<TextView>()
-    private var appliedDark = true
     private var fgColor = Color.WHITE
     private var subtleColor = Color.rgb(170, 170, 170)
 
@@ -54,8 +54,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        val dark = prefs().getBoolean("dark", true)
-        appliedDark = dark
+        val dark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val bg = if (dark) Color.BLACK else Color.WHITE
         val barBg = if (dark) Color.rgb(15, 15, 15) else Color.rgb(240, 240, 240)
         fgColor = if (dark) Color.WHITE else Color.BLACK
@@ -237,7 +236,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyPrefs()
-        if (prefs().getBoolean("dark", true) != appliedDark) recreate()
     }
 
     override fun onNewIntent(intent: Intent) {

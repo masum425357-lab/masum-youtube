@@ -1,5 +1,6 @@
 package com.masum.youtube
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import android.view.ViewGroup
@@ -36,7 +37,6 @@ class SettingsActivity : AppCompatActivity() {
         addToggle(root, prefs, "autonext", "অটো-নেক্সট", true)
         addToggle(root, prefs, "adblock", "অ্যাড-ব্লক", true)
         addToggle(root, prefs, "datasaver", "ডেটা সেভার", false)
-        addToggle(root, prefs, "dark", "ডার্ক থিম", true)
 
         val clear = Button(this).apply {
             text = "হিস্টোরি ও ক্যাশ পরিষ্কার"
