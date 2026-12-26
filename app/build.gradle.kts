@@ -2,6 +2,9 @@ plugins {
     id("com.android.application")
 }
 
+val proxyUrl = providers.gradleProperty("PROXY_URL").orElse("").get()
+val proxyToken = providers.gradleProperty("PROXY_TOKEN").orElse("").get()
+
 android {
     namespace = "com.masum.youtube"
     compileSdk = 37
@@ -10,8 +13,11 @@ android {
         applicationId = "com.masum.voice"
         minSdk = 24
         targetSdk = 37
-        versionCode = 8
-        versionName = "3.0.0"
+        versionCode = 9
+        versionName = "3.1.0"
+
+        buildConfigField("String", "PROXY_URL", "\"$proxyUrl\"")
+        buildConfigField("String", "PROXY_TOKEN", "\"$proxyToken\"")
     }
 
     buildFeatures {

@@ -1,35 +1,34 @@
 # Gemini বাংলা
 
-An Android Bengali voice assistant and chat app powered by the Gemini API.
+An Android Bengali voice assistant and chat app powered by Gemini through a secure Cloudflare Worker proxy.
 
 ## What it does
 
 - Chat with Gemini in Bengali using text or voice input.
 - Reads Gemini replies aloud using Android Text-to-Speech in Bengali (bn-BD) when available.
-- Uses the Gemini 2.5 Flash model through the Gemini REST API.
-- Stores the Gemini API key locally on the device.
+- Uses the Gemini 2.5 Flash model through a Cloudflare Worker proxy.
+- The Gemini API key stays on the server and is never stored in the APK.
 
-## API key setup
+## Proxy setup
 
-This app requires a Gemini API key. The app does not use Firebase AI Logic and does not include a server-side proxy.
-
-1. Open Google AI Studio and create a Gemini API key.
-2. Install and open the app.
-3. Tap the **API Key** button.
-4. Paste the key and tap **সেভ করুন**.
-
-The key is stored in the app's private SharedPreferences storage and is sent directly to the Gemini API with each request. Do not commit a real API key to this repository.
+1. Create a Gemini API key in Google AI Studio.
+2. Deploy the Worker in the `worker` directory by following `worker/README.md`.
+3. Add these repository secrets in GitHub under Settings > Secrets and variables > Actions:
+   - `GEMINI_PROXY_URL` - the deployed Worker URL
+   - `GEMINI_PROXY_TOKEN` - the same app token you set in the Worker
+4. Push to `main` or run the Build Gemini APK workflow manually.
 
 ## Privacy and requirements
 
 - An internet connection is required for every Gemini request.
 - Voice input uses Android's speech recognition and requires microphone permission.
-- Prompts are sent to Google's Gemini API for processing.
+- Prompts are sent to your Worker, which forwards them to Google's Gemini API.
+- The Gemini API key is stored only as a Cloudflare Worker secret.
 
 ## Build
 
 ```bash
-./gradlew assembleDebug
+./gradlew assembleDebug -PPROXY_URL="https://your-worker.workers.dev" -PPROXY_TOKEN="your-app-token"
 ```
 
 ## Package

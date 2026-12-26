@@ -1,7 +1,6 @@
 package com.masum.youtube
 
 import android.Manifest
-import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -10,7 +9,6 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
-import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -22,7 +20,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -38,13 +35,10 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private var tts: TextToSpeech? = null
     private var isSending = false
 
-    private val prefs by lazy { getSharedPreferences("gemini_chat", MODE_PRIVATE) }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildInterface()
-        if (getApiKey().isBlank()) showKeyDialog()
     }
 
     override fun onInit(status: Int) {
@@ -83,7 +77,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         scroll = ScrollView(this).apply { isFillViewport = true }
         chatText = TextView(this).apply {
-            text = "প্রথমে আপনার Gemini API key দিন। তারপর লিখে বা মাইকে বলে প্রশ্ন করুন।\n\n"
+            text = "লিখে বা মাইকে বলে প্রশ্ন করুন।\n\n"
             setTextColor(Color.rgb(232, 234, 242))
             textSize = 16f
             setTextIsSelectable(true)
@@ -139,25 +133,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             }
             setOnClickListener { startVoiceInput() }
         }
-
-        val keyButton = Button(this).apply {
-            text = "API Key"
-            isAllCaps = false
-            setTextColor(Color.rgb(183, 196, 255))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.rgb(31, 36, 51))
-            }
-            setOnClickListener { showKeyDialog() }
-        }
-
-        val actionRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        actionRow.addView(voiceButton, LinearLayout.LayoutParams(0, dp(50), 1.6f).apply { rightMargin = dp(8) })
-        actionRow.addView(keyButton, LinearLayout.LayoutParams(0, dp(50), 1f))
-        root.addView(actionRow)
+        root.addView(voiceButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)))
 
         setContentView(root)
     }
@@ -165,11 +141,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun sendPrompt(raw: String) {
         val prompt = raw.trim()
         if (prompt.isEmpty() || isSending) return
-        val apiKey = getApiKey()
-        if (apiKey.isBlank()) {
-            showKeyDialog()
-            return
-        }
 
         appendLine("আপনি: $prompt")
         input.setText("")
@@ -179,7 +150,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         Thread {
             try {
-                val reply = callGemini(apiKey, prompt)
+                val reply = callGemini(prompt)
                 runOnUiThread {
                     appendLine("Gemini: $reply")
                     statusText.text = "উত্তর পাওয়া গেছে"
@@ -198,46 +169,44 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun callGemini(apiKey: String, prompt: String): String {
-        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey"
-        val connection = URL(endpoint).openConnection() as HttpURLConnection
+    private fun callGemini(prompt: String): String {
+        val proxyUrl = BuildConfig.PROXY_URL.trim()
+        if (proxyUrl.isBlank()) {
+            throw IllegalStateException("Proxy URL কনফিগার করা হয়নি")
+        }
+
+        val connection = URL(proxyUrl).openConnection() as HttpURLConnection
         connection.requestMethod = "POST"
         connection.connectTimeout = 30000
         connection.readTimeout = 60000
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+        if (BuildConfig.PROXY_TOKEN.isNotBlank()) {
+            connection.setRequestProperty("X-App-Token", BuildConfig.PROXY_TOKEN)
+        }
 
-        val payload = JSONObject().put(
-            "contents",
-            JSONArray().put(
-                JSONObject().put(
-                    "parts",
-                    JSONArray().put(JSONObject().put("text", prompt))
-                )
-            )
-        )
-
+        val payload = JSONObject().put("prompt", prompt)
         connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
 
         if (code !in 200..299) {
             val message = try {
-                JSONObject(raw).getJSONObject("error").optString("message", "HTTP $code")
+                JSONObject(raw).optString("error", "HTTP $code")
             } catch (_: Exception) {
                 "HTTP $code"
             }
             throw IllegalStateException(message)
         }
 
-        val parts = JSONObject(raw)
-            .optJSONArray("candidates")
-            ?.optJSONObject(0)
-            ?.optJSONObject("content")
-            ?.optJSONArray("parts")
-        val answer = parts?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
-        return answer.ifBlank { "Gemini থেকে কোনো উত্তর পাওয়া যায়নি।" }
+        val reply = try {
+            JSONObject(raw).optString("reply").trim()
+        } catch (_: Exception) {
+            ""
+        }
+        return reply.ifBlank { "Gemini থেকে কোনো উত্তর পাওয়া যায়নি।" }
     }
 
     private fun startVoiceInput() {
@@ -273,28 +242,6 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             startVoiceInput()
         }
     }
-
-    private fun showKeyDialog() {
-        val edit = EditText(this).apply {
-            hint = "AIza… দিয়ে শুরু হওয়া API key"
-            setSingleLine(true)
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setText(getApiKey())
-        }
-
-        AlertDialog.Builder(this)
-            .setTitle("Gemini API Key")
-            .setMessage("Google AI Studio থেকে API key নিন। কীটি শুধু এই ফোনে সংরক্ষিত থাকবে।")
-            .setView(edit)
-            .setPositiveButton("সেভ করুন") { _, _ ->
-                prefs.edit().putString("api_key", edit.text.toString().trim()).apply()
-                statusText.text = if (getApiKey().isBlank()) "API key দেওয়া হয়নি" else "API key সেভ হয়েছে"
-            }
-            .setNegativeButton("বাতিল", null)
-            .show()
-    }
-
-    private fun getApiKey(): String = prefs.getString("api_key", "").orEmpty().trim()
 
     private fun appendLine(line: String) {
         chatText.append(line + "\n\n")

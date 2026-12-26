@@ -30,9 +30,12 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Build release APK
+        env:
+          PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
+          PROXY_TOKEN: ${{ secrets.GEMINI_PROXY_TOKEN }}
         run: |
           set -o pipefail
-          gradle assembleRelease --no-daemon 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon -PPROXY_URL="$PROXY_URL" -PPROXY_TOKEN="$PROXY_TOKEN" 2>&1 | tee build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -53,14 +56,15 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.${{ github.run_number }}
-          name: Gemini বাংলা v3.0.${{ github.run_number }}
+          tag_name: v3.1.${{ github.run_number }}
+          name: Gemini বাংলা v3.1.${{ github.run_number }}
           body: |
-            Firebase ছাড়া শুধু Google Gemini-এর সঙ্গে কথা বলার অ্যাপ।
+            Cloudflare Worker proxy-এর মাধ্যমে Gemini চালানো হয়।
 
+            - ব্যবহারকারীকে API key দিতে হয় না
             - টেক্সট ও বাংলা ভয়েস ইনপুট
             - Gemini-এর উত্তর পড়ে শোনায়
-            - API key শুধু ফোনে সংরক্ষিত হয়
+            - API key শুধু Worker secret-এ সংরক্ষিত
             - Android 7 থেকে Android 17
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
