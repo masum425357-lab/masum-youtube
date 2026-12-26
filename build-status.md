@@ -2,19 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | success |
-| Latest release | v3.1.38 |
-| Commit | `81811606aa25ef568b5775aa6f9fab21623cfb77` |
+| State | failure |
+| Latest release | not published |
+| Commit | `848e5a2977d1765fafeda4b24608cf887358d13f` |
 | Ref | `main` |
-| Published (UTC) | 2026-12-26T16:48:56Z |
+| Published (UTC) | 2026-12-26T17:55:04Z |
 
 ## Latest build
 
-Gemini বাংলা v3.1.38 সফলভাবে build এবং release হয়েছে।
+সর্বশেষ build সফল হয়নি। বিস্তারিত জানতে Actions log দেখুন।
 
-- APK: `gemini-bangla-apk`
-- Release: https://github.com/masum425357-lab/masum-youtube/releases/tag/v3.1.38
-
-## Voice update
-
-পরবর্তী build-এ মেয়ে ভয়েসের জন্য ডিভাইসের নিজস্ব বাংলা TextToSpeech ব্যবহার করা হয়েছে।
+- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/51985740778
