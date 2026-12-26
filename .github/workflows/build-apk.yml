@@ -3,6 +3,8 @@ name: Build Gemini APK
 on:
   push:
     branches: [ main ]
+    paths-ignore:
+      - 'build-status.md'
   workflow_dispatch:
 
 permissions:
@@ -17,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -69,3 +73,48 @@ jobs:
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
           generate_release_notes: true
+
+      - name: Update build status
+        if: always()
+        env:
+          STATE: ${{ job.status }}
+        run: |
+          set -e
+          RELEASE="v3.1.${GITHUB_RUN_NUMBER}"
+          if [ "$STATE" != "success" ]; then
+            RELEASE="not published"
+          fi
+          PUBLISHED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          {
+            echo "# Build status"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| State | $STATE |"
+            echo "| Latest release | $RELEASE |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Ref | \`${GITHUB_REF_NAME}\` |"
+            echo "| Published (UTC) | $PUBLISHED |"
+            echo
+            echo "## Latest build"
+            echo
+            if [ "$STATE" = "success" ]; then
+              echo "Gemini বাংলা $RELEASE সফলভাবে build এবং release হয়েছে।"
+              echo
+              echo "- APK: \`gemini-bangla-apk\`"
+              echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE}"
+            else
+              echo "সর্বশেষ build সফল হয়নি। বিস্তারিত জানতে Actions log দেখুন।"
+              echo
+              echo "- Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+            fi
+          } > build-status.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build-status.md
+          if git diff --cached --quiet; then
+            echo "No status change"
+          else
+            git commit -m "Update build status for ${RELEASE} [skip ci]"
+            git push
+          fi
