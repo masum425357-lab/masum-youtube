@@ -26,6 +26,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URLEncoder
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 class LiveActivity : AppCompatActivity() {
@@ -144,17 +145,28 @@ class LiveActivity : AppCompatActivity() {
         }
     }
 
+    private fun needsLiveSearch(prompt: String): Boolean {
+        val p = prompt.lowercase(Locale.ROOT)
+        val keywords = listOf(
+            "আজ", "আজকের", "বর্তমান", "আবহাওয়া", "খবর", "লাইভ", "আপডেট",
+            "দাম", "মূল্য", "রেট", "স্কোর", "ফলাফল", "কবে", "কত",
+            "weather", "news", "today", "current", "price", "score", "latest"
+        )
+        return keywords.any { p.contains(it) }
+    }
+
     private fun sendPrompt(prompt: String) {
         if (isBusy) return
         appendLine("আপনি: $prompt")
-        statusText.text = "উত্তর তৈরি হচ্ছে…"
+        val liveSearch = needsLiveSearch(prompt)
+        statusText.text = if (liveSearch) "লাইভ সার্চ করছি…" else "উত্তর তৈরি হচ্ছে…"
         isBusy = true
         talkButton.isEnabled = false
         history.put(JSONObject().put("role", "user").put("content", prompt))
 
         Thread {
             try {
-                val reply = callAi(prompt)
+                val reply = callAi(prompt, liveSearch)
                 history.put(JSONObject().put("role", "assistant").put("content", reply))
                 runOnUiThread {
                     appendLine("সহকারী: $reply")
@@ -175,19 +187,19 @@ class LiveActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun callAi(prompt: String): String {
+    private fun callAi(prompt: String, liveSearch: Boolean): String {
         val messages = JSONArray()
         messages.put(
             JSONObject()
                 .put("role", "system")
-                .put("content", "তোমার নাম মাসুম এআই। তুমি একজন সহায়ক বাংলা ভয়েস সহকারী। সংক্ষেপে, সহজ বাংলায় উত্তর দিন।")
+                .put("content", "তোমার নাম মাসুম এআই। তুমি একজন সহায়ক বাংলা ভয়েস সহকারী। সংক্ষেপে, সহজ বাংলায় উত্তর দিন। ব্যবহারকারী কমেন্ট বা পোস্ট লিখতে চাইলে আকর্ষণীয় ও সংক্ষিপ্ত খসড়া দাও।")
         )
         for (i in 0 until history.length()) {
             messages.put(history.getJSONObject(i))
         }
 
         val payload = JSONObject()
-            .put("model", "openai-fast")
+            .put("model", if (liveSearch) "searchgpt" else "openai-fast")
             .put("messages", messages)
             .put("temperature", 0.7)
 
