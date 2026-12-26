@@ -1,13 +1,14 @@
 # Gemini বাংলা
 
-An Android Bengali voice assistant and chat app powered by Gemini through a secure Cloudflare Worker proxy.
+An Android Bengali voice assistant with real-time Gemini Live conversation through a secure Cloudflare Worker proxy.
 
 ## What it does
 
-- Chat with Gemini in Bengali using text or voice input.
-- Reads Gemini replies aloud using Android Text-to-Speech in Bengali (bn-BD) when available.
-- Uses the Gemini 2.5 Flash model through a Cloudflare Worker proxy.
+- Opens directly into a live voice conversation with Gemini.
+- Streams microphone audio and plays Gemini's spoken reply in real time.
+- Falls back to a text chat screen for typed conversation.
 - The Gemini API key stays on the server and is never stored in the APK.
+- Uses short-lived ephemeral tokens for each Live session.
 
 ## Proxy setup
 
@@ -20,9 +21,9 @@ An Android Bengali voice assistant and chat app powered by Gemini through a secu
 
 ## Privacy and requirements
 
-- An internet connection is required for every Gemini request.
-- Voice input uses Android's speech recognition and requires microphone permission.
-- Prompts are sent to your Worker, which forwards them to Google's Gemini API.
+- An internet connection is required.
+- Microphone permission is required for Live voice mode.
+- Audio is streamed to Gemini through the Worker, which mints short-lived tokens.
 - The Gemini API key is stored only as a Cloudflare Worker secret.
 
 ## Build

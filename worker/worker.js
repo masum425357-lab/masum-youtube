@@ -1,4 +1,5 @@
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+const TOKEN_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -12,6 +13,44 @@ function json(data, status = 200) {
   });
 }
 
+function authorized(request, env) {
+  return Boolean(env.APP_TOKEN) && request.headers.get("X-App-Token") === env.APP_TOKEN;
+}
+
+async function createLiveToken(env) {
+  if (!env.GEMINI_API_KEY) {
+    return json({ error: "GEMINI_API_KEY secret is not configured" }, 500);
+  }
+
+  const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  const response = await fetch(TOKEN_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": env.GEMINI_API_KEY
+    },
+    body: JSON.stringify({ uses: 1, expireTime: expire })
+  });
+
+  const raw = await response.text();
+  if (!response.ok) {
+    let message = `Token HTTP ${response.status}`;
+    try {
+      message = JSON.parse(raw).error?.message || message;
+    } catch (_) {}
+    return json({ error: message }, response.status);
+  }
+
+  let data = {};
+  try {
+    data = JSON.parse(raw);
+  } catch (_) {}
+  if (!data.name) {
+    return json({ error: "Ephemeral token was not returned" }, 500);
+  }
+  return json({ token: data.name });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -20,11 +59,15 @@ export default {
     if (request.method !== "POST") {
       return json({ error: "POST request required" }, 405);
     }
-
-    const token = request.headers.get("X-App-Token") || "";
-    if (!env.APP_TOKEN || token !== env.APP_TOKEN) {
+    if (!authorized(request, env)) {
       return json({ error: "Unauthorized" }, 401);
     }
+
+    const path = new URL(request.url).pathname;
+    if (path.endsWith("/token")) {
+      return createLiveToken(env);
+    }
+
     if (!env.GEMINI_API_KEY) {
       return json({ error: "GEMINI_API_KEY secret is not configured" }, 500);
     }
