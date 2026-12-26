@@ -33,6 +33,37 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      - name: Mark build as running
+        run: |
+          set -e
+          STARTED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          {
+            echo "# Build status"
+            echo
+            echo "| Field | Value |"
+            echo "|---|---|"
+            echo "| State | running |"
+            echo "| Latest release | pending |"
+            echo "| Commit | \`${GITHUB_SHA}\` |"
+            echo "| Ref | \`${GITHUB_REF_NAME}\` |"
+            echo "| Started (UTC) | $STARTED |"
+            echo
+            echo "## Latest build"
+            echo
+            echo "বিল্ড এখন চলছে। শেষ হলে এই ফাইল স্বয়ংক্রিয়ভাবে আপডেট হবে।"
+            echo
+            echo "- Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          } > build-status.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build-status.md
+          if git diff --cached --quiet; then
+            echo "No status change"
+          else
+            git commit -m "Mark build as running [skip ci]"
+            git push origin HEAD:main
+          fi
+
       - name: Build release APK
         env:
           PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
@@ -93,6 +124,8 @@ jobs:
             RELEASE="not published"
           fi
           PUBLISHED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+          git fetch origin main
+          git reset --soft origin/main
           {
             echo "# Build status"
             echo
@@ -130,5 +163,5 @@ jobs:
             echo "No status change"
           else
             git commit -m "Update build status for ${RELEASE} [skip ci]"
-            git push
+            git push origin HEAD:main
           fi
