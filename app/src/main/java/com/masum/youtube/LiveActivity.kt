@@ -128,7 +128,7 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             try {
                 val model = Generation.getClient()
                 generativeModel = model
-                when (model.checkStatus()) {
+                when (runBlocking { model.checkStatus() }) {
                     FeatureStatus.AVAILABLE -> markModelReady()
                     FeatureStatus.DOWNLOADABLE -> downloadModel(model)
                     FeatureStatus.DOWNLOADING -> waitForModel(model)
@@ -151,6 +151,9 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         runBlocking {
             model.download().collect { downloadStatus ->
                 when (downloadStatus) {
+                    is DownloadStatus.DownloadStarted -> runOnUiThread {
+                        statusText.text = "AI মডেল ডাউনলোড শুরু হয়েছে…"
+                    }
                     is DownloadStatus.DownloadProgress -> {
                         val mb = downloadStatus.totalBytesDownloaded / (1024 * 1024)
                         runOnUiThread { statusText.text = "AI মডেল ডাউনলোড: ${mb}MB" }
@@ -168,7 +171,7 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun waitForModel(model: GenerativeModel) {
         runOnUiThread { statusText.text = "AI মডেল ডাউনলোড চলছে…" }
         repeat(90) {
-            if (model.checkStatus() == FeatureStatus.AVAILABLE) {
+            if (runBlocking { model.checkStatus() } == FeatureStatus.AVAILABLE) {
                 markModelReady()
                 return
             }

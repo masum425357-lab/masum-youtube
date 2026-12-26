@@ -12,6 +12,8 @@ android {
         targetSdk = 37
         versionCode = 11
         versionName = "3.3.0"
+        buildConfigField("String", "PROXY_URL", "\"\"")
+        buildConfigField("String", "PROXY_TOKEN", "\"\"")
     }
 
     buildFeatures {
