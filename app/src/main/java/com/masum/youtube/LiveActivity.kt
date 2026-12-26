@@ -7,6 +7,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.view.Gravity
@@ -25,7 +26,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.URLEncoder
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
@@ -227,22 +228,41 @@ class LiveActivity : AppCompatActivity() {
     }
 
     private fun speakFemale(text: String) {
+        Thread {
+            try {
+                val encoded = Uri.encode(text.take(900))
+                val url = "https://text.pollinations.ai/$encoded?model=openai-audio&voice=nova"
+                val request = Request.Builder().url(url).build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
+                    val body = response.body ?: throw IllegalStateException("খালি অডিও")
+                    val type = body.contentType()?.toString().orEmpty()
+                    if (!type.contains("audio")) throw IllegalStateException("অডিও নয়: $type")
+                    val file = File(cacheDir, "tts_female.mp3")
+                    file.outputStream().use { out -> body.byteStream().copyTo(out) }
+                    runOnUiThread { playAudioFile(file) }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি: ${error.message ?: ""}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun playAudioFile(file: File) {
         try {
             player?.release()
             player = null
-
-            val encoded = URLEncoder.encode(text.take(1200), "UTF-8")
-            val url = "https://text.pollinations.ai/$encoded?model=openai-audio&voice=nova"
             val mediaPlayer = MediaPlayer()
             player = mediaPlayer
-
             mediaPlayer.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .build()
             )
-            mediaPlayer.setDataSource(url)
+            mediaPlayer.setDataSource(file.absolutePath)
             mediaPlayer.setOnPreparedListener { it.start() }
             mediaPlayer.setOnCompletionListener {
                 it.release()
