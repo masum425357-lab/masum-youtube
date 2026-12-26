@@ -5,9 +5,10 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.media.AudioAttributes
+import android.media.MediaPlayer
 import android.os.Bundle
 import android.speech.RecognizerIntent
-import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -24,16 +25,16 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
-class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
+class LiveActivity : AppCompatActivity() {
 
     private lateinit var statusText: TextView
     private lateinit var chatText: TextView
     private lateinit var scroll: ScrollView
     private lateinit var talkButton: Button
-    private var tts: TextToSpeech? = null
+    private var player: MediaPlayer? = null
     private var isBusy = false
     private val history = JSONArray()
     private val client = OkHttpClient.Builder()
@@ -43,46 +44,8 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tts = TextToSpeech(this, this)
         buildInterface()
         requestMicrophone()
-    }
-
-    override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) configureFemaleVoice()
-    }
-
-    private fun configureFemaleVoice() {
-        val engine = tts ?: return
-        val locales = listOf(
-            Locale("bn", "BD"),
-            Locale("bn", "IN"),
-            Locale.US,
-            Locale.UK
-        )
-
-        for (locale in locales) {
-            if (engine.isLanguageAvailable(locale) < TextToSpeech.LANG_AVAILABLE) continue
-            val result = engine.setLanguage(locale)
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) continue
-
-            val femaleVoice = engine.voices
-                ?.filter { it.locale.language == locale.language }
-                ?.firstOrNull { voice ->
-                    val name = voice.name.lowercase(Locale.ROOT)
-                    "female" in name || "woman" in name || "girl" in name ||
-                        name.contains("sfg") || name.contains("tpf")
-                }
-
-            if (femaleVoice != null) engine.voice = femaleVoice
-            engine.setPitch(1.12f)
-            engine.setSpeechRate(0.95f)
-            return
-        }
-
-        engine.setLanguage(Locale.US)
-        engine.setPitch(1.12f)
-        engine.setSpeechRate(0.95f)
     }
 
     private fun buildInterface() {
@@ -196,7 +159,7 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 runOnUiThread {
                     appendLine("সহকারী: $reply")
                     statusText.text = "উত্তর দিচ্ছি…"
-                    tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
+                    speakFemale(reply)
                     isBusy = false
                     talkButton.isEnabled = true
                     statusText.text = "আবার কথা বলতে বাটনে চাপুন"
@@ -251,6 +214,40 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
+    private fun speakFemale(text: String) {
+        try {
+            player?.release()
+            player = null
+
+            val encoded = URLEncoder.encode(text.take(1200), "UTF-8")
+            val url = "https://text.pollinations.ai/$encoded?model=openai-audio&voice=nova"
+            val mediaPlayer = MediaPlayer()
+            player = mediaPlayer
+
+            mediaPlayer.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .build()
+            )
+            mediaPlayer.setDataSource(url)
+            mediaPlayer.setOnPreparedListener { it.start() }
+            mediaPlayer.setOnCompletionListener {
+                it.release()
+                if (player === it) player = null
+            }
+            mediaPlayer.setOnErrorListener { mp, _, _ ->
+                mp.release()
+                if (player === mp) player = null
+                Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি", Toast.LENGTH_SHORT).show()
+                true
+            }
+            mediaPlayer.prepareAsync()
+        } catch (_: Exception) {
+            Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun appendLine(line: String) {
         chatText.append(line + "\n\n")
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
@@ -259,8 +256,8 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
+        player?.release()
+        player = null
         super.onDestroy()
     }
 }
