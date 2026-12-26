@@ -180,7 +180,7 @@ class LiveActivity : AppCompatActivity() {
         messages.put(
             JSONObject()
                 .put("role", "system")
-                .put("content", "আপনি একজন সহায়ক বাংলা ভয়েস সহকারী। সংক্ষেপে, সহজ বাংলায় উত্তর দিন।")
+                .put("content", "তোমার নাম মাসুম এআই। তুমি একজন সহায়ক বাংলা ভয়েস সহকারী। সংক্ষেপে, সহজ বাংলায় উত্তর দিন।")
         )
         for (i in 0 until history.length()) {
             messages.put(history.getJSONObject(i))
