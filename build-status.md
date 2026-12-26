@@ -2,20 +2,19 @@
 
 | Field | Value |
 |---|---|
-| State | failed |
-| Current step | failed |
-| Failed step | `Unknown (could not read failed step)` |
-| Commit | `4c316c45d00b1846bcc07dba0fe7d55e02a66bf4` |
+| State | success |
+| Latest release | v3.1.38 |
+| Commit | `81811606aa25ef568b5775aa6f9fab21623cfb77` |
 | Ref | `main` |
-| Updated (UTC) | 2026-12-25T22:28:08Z |
-| Run | https://github.com/masum425357-lab/masum-youtube/actions/runs/51857455198 |
+| Published (UTC) | 2026-12-26T16:48:56Z |
 
-## What is happening
-The Masum Voice APK build failed. See the details below.
+## Latest build
 
-## Build log tail (last 120 lines)
-\`\`\`text
-build.log was not created.
-The build failed before the 'Build release APK' step.
-Failed step(s): Unknown (could not read failed step)
-\`\`\`
+Gemini বাংলা v3.1.38 সফলভাবে build এবং release হয়েছে।
+
+- APK: `gemini-bangla-apk`
+- Release: https://github.com/masum425357-lab/masum-youtube/releases/tag/v3.1.38
+
+## Voice update
+
+পরবর্তী build-এ মেয়ে ভয়েসের জন্য ডিভাইসের নিজস্ব বাংলা TextToSpeech ব্যবহার করা হয়েছে।

@@ -10,6 +10,7 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
+import android.speech.tts.TextToSpeech
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
@@ -30,13 +31,15 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 
-class LiveActivity : AppCompatActivity() {
+class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private lateinit var statusText: TextView
     private lateinit var chatText: TextView
     private lateinit var scroll: ScrollView
     private lateinit var talkButton: Button
     private var player: MediaPlayer? = null
+    private var tts: TextToSpeech? = null
+    private var ttsReady = false
     private var isBusy = false
     private val history = JSONArray()
     private val client = OkHttpClient.Builder()
@@ -46,8 +49,27 @@ class LiveActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        tts = TextToSpeech(this, this)
         buildInterface()
         requestMicrophone()
+    }
+
+    override fun onInit(status: Int) {
+        if (status != TextToSpeech.SUCCESS) {
+            Toast.makeText(this, "বাংলা ভয়েস ইঞ্জিন চালু করা যায়নি", Toast.LENGTH_LONG).show()
+            return
+        }
+        val engine = tts ?: return
+        var result = engine.setLanguage(Locale("bn", "BD"))
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            result = engine.setLanguage(Locale("bn", "IN"))
+        }
+        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+            engine.setLanguage(Locale.US)
+        }
+        engine.setSpeechRate(0.95f)
+        engine.setPitch(1.08f)
+        ttsReady = true
     }
 
     private fun buildInterface() {
@@ -175,7 +197,6 @@ class LiveActivity : AppCompatActivity() {
                     speakFemale(reply)
                     isBusy = false
                     talkButton.isEnabled = true
-                    statusText.text = "আবার কথা বলতে বাটনে চাপুন"
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -228,26 +249,16 @@ class LiveActivity : AppCompatActivity() {
     }
 
     private fun speakFemale(text: String) {
-        Thread {
-            try {
-                val encoded = Uri.encode(text.take(900))
-                val url = "https://text.pollinations.ai/$encoded?model=openai-audio&voice=nova"
-                val request = Request.Builder().url(url).build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IllegalStateException("HTTP ${response.code}")
-                    val body = response.body ?: throw IllegalStateException("খালি অডিও")
-                    val type = body.contentType()?.toString().orEmpty()
-                    if (!type.contains("audio")) throw IllegalStateException("অডিও নয়: $type")
-                    val file = File(cacheDir, "tts_female.mp3")
-                    file.outputStream().use { out -> body.byteStream().copyTo(out) }
-                    runOnUiThread { playAudioFile(file) }
-                }
-            } catch (error: Exception) {
-                runOnUiThread {
-                    Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি: ${error.message ?: ""}", Toast.LENGTH_LONG).show()
-                }
-            }
-        }.start()
+        val engine = tts
+        if (engine == null || !ttsReady) {
+            statusText.text = "ভয়েস ইঞ্জিন এখনো প্রস্তুত নয়"
+            Toast.makeText(this, "একটু পরে আবার চেষ্টা করুন", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clean = text.trim()
+        if (clean.isBlank()) return
+        statusText.text = "উত্তর শোনানো হচ্ছে…"
+        engine.speak(clean.take(3500), TextToSpeech.QUEUE_FLUSH, null, "masum_bn_reply")
     }
 
     private fun playAudioFile(file: File) {
@@ -271,12 +282,12 @@ class LiveActivity : AppCompatActivity() {
             mediaPlayer.setOnErrorListener { mp, _, _ ->
                 mp.release()
                 if (player === mp) player = null
-                Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "অডিও চালানো যায়নি", Toast.LENGTH_SHORT).show()
                 true
             }
             mediaPlayer.prepareAsync()
         } catch (_: Exception) {
-            Toast.makeText(this, "মেয়ে ভয়েস চালু করা যায়নি", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "অডিও চালানো যায়নি", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -290,6 +301,9 @@ class LiveActivity : AppCompatActivity() {
     override fun onDestroy() {
         player?.release()
         player = null
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
         super.onDestroy()
     }
 }
