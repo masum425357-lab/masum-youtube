@@ -49,12 +49,40 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     override fun onInit(status: Int) {
-        if (status == TextToSpeech.SUCCESS) {
-            val result = tts?.setLanguage(Locale("bn", "BD"))
-            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
-                tts?.setLanguage(Locale.US)
-            }
+        if (status == TextToSpeech.SUCCESS) configureFemaleVoice()
+    }
+
+    private fun configureFemaleVoice() {
+        val engine = tts ?: return
+        val locales = listOf(
+            Locale("bn", "BD"),
+            Locale("bn", "IN"),
+            Locale.US,
+            Locale.UK
+        )
+
+        for (locale in locales) {
+            if (engine.isLanguageAvailable(locale) < TextToSpeech.LANG_AVAILABLE) continue
+            val result = engine.setLanguage(locale)
+            if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) continue
+
+            val femaleVoice = engine.voices
+                ?.filter { it.locale.language == locale.language }
+                ?.firstOrNull { voice ->
+                    val name = voice.name.lowercase(Locale.ROOT)
+                    "female" in name || "woman" in name || "girl" in name ||
+                        name.contains("sfg") || name.contains("tpf")
+                }
+
+            if (femaleVoice != null) engine.voice = femaleVoice
+            engine.setPitch(1.12f)
+            engine.setSpeechRate(0.95f)
+            return
         }
+
+        engine.setLanguage(Locale.US)
+        engine.setPitch(1.12f)
+        engine.setSpeechRate(0.95f)
     }
 
     private fun buildInterface() {
