@@ -1,36 +1,28 @@
-# Gemini বাংলা
+# Masum Voice
 
-An Android Bengali voice assistant with real-time Gemini Live conversation through a secure Cloudflare Worker proxy.
+An Android Bengali voice assistant powered entirely on-device by Gemini Nano.
 
-## What it does
+## Features
 
-- Opens directly into a live voice conversation with Gemini.
-- Streams microphone audio and plays Gemini's spoken reply in real time.
-- Falls back to a text chat screen for typed conversation.
-- The Gemini API key stays on the server and is never stored in the APK.
-- Uses short-lived ephemeral tokens for each Live session.
+- Opens directly into a Bengali voice assistant.
+- No API key, proxy URL, or app token is required.
+- Speech is recognised on the device, answered by Gemini Nano, and spoken aloud with Android TTS.
+- The model downloads automatically on supported devices at first launch.
+- Conversation data stays on the device.
 
-## Proxy setup
+## Requirements
 
-1. Create a Gemini API key in Google AI Studio.
-2. Deploy the Worker in the `worker` directory by following `worker/README.md`.
-3. Add these repository secrets in GitHub under Settings > Secrets and variables > Actions:
-   - `GEMINI_PROXY_URL` - the deployed Worker URL
-   - `GEMINI_PROXY_TOKEN` - the same app token you set in the Worker
-4. Push to `main` or run the Build Gemini APK workflow manually.
-
-## Privacy and requirements
-
-- An internet connection is required.
-- Microphone permission is required for Live voice mode.
-- Audio is streamed to Gemini through the Worker, which mints short-lived tokens.
-- The Gemini API key is stored only as a Cloudflare Worker secret.
+- Android 8.0 (API 26) or newer.
+- A device that supports Gemini Nano through Android AICore.
+- Bengali speech recognition and TTS support are recommended for the best voice experience.
 
 ## Build
 
 ```bash
-./gradlew assembleDebug -PPROXY_URL="https://your-worker.workers.dev" -PPROXY_TOKEN="your-app-token"
+./gradlew assembleDebug
 ```
+
+No Gradle properties or repository secrets are needed.
 
 ## Package
 

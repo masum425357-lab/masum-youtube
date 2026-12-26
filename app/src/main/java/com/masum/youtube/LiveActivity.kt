@@ -5,9 +5,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
-import android.media.AudioAttributes
-import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
@@ -21,15 +18,14 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
+import com.google.mlkit.genai.prompt.DownloadStatus
+import com.google.mlkit.genai.prompt.FeatureStatus
+import com.google.mlkit.genai.prompt.Generation
+import com.google.mlkit.genai.prompt.GenerativeModel
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
@@ -37,20 +33,21 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private lateinit var chatText: TextView
     private lateinit var scroll: ScrollView
     private lateinit var talkButton: Button
-    private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var isBusy = false
+    private var generativeModel: GenerativeModel? = null
+
+    @Volatile
+    private var modelReady = false
+
     private val history = JSONArray()
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(30, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)
-        .build()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tts = TextToSpeech(this, this)
         buildInterface()
+        initialiseModel()
         requestMicrophone()
     }
 
@@ -89,7 +86,7 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         root.addView(title)
 
         statusText = TextView(this).apply {
-            text = "প্রস্তুত হচ্ছি…"
+            text = "অন-ডিভাইস AI প্রস্তুত হচ্ছে…"
             setTextColor(Color.rgb(157, 180, 255))
             textSize = 14f
             gravity = Gravity.CENTER
@@ -99,7 +96,7 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
         scroll = ScrollView(this).apply { isFillViewport = true }
         chatText = TextView(this).apply {
-            text = "মাইক পারমিশন দিন, তারপর নিচের বাটনে চাপুন।\n\n"
+            text = "কোনো API key বা token লাগবে না। মাইক পারমিশন দিন, তারপর কথা বলুন।\n\n"
             setTextColor(Color.rgb(232, 234, 242))
             textSize = 16f
             setTextIsSelectable(true)
@@ -123,18 +120,75 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         setContentView(root)
     }
 
+    private fun initialiseModel() {
+        Thread {
+            try {
+                val model = Generation.getClient()
+                generativeModel = model
+                when (model.checkStatus()) {
+                    FeatureStatus.AVAILABLE -> markModelReady()
+                    FeatureStatus.DOWNLOADABLE -> downloadModel(model)
+                    FeatureStatus.DOWNLOADING -> waitForModel(model)
+                    else -> runOnUiThread {
+                        statusText.text = "এই ডিভাইসে অন-ডিভাইস Gemini Nano নেই"
+                        appendLine("সিস্টেম: এই ফোনটি অন-ডিভাইস Gemini Nano সাপোর্ট করে না।")
+                    }
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    statusText.text = "অন-ডিভাইস AI চালু করা যায়নি"
+                    appendLine("সিস্টেম: ${error.message ?: "মডেল লোড ব্যর্থ"}")
+                }
+            }
+        }.start()
+    }
+
+    private fun downloadModel(model: GenerativeModel) {
+        runOnUiThread { statusText.text = "অন-ডিভাইস AI মডেল ডাউনলোড হচ্ছে…" }
+        runBlocking {
+            model.download().collect { downloadStatus ->
+                when (downloadStatus) {
+                    is DownloadStatus.DownloadProgress -> {
+                        val mb = downloadStatus.totalBytesDownloaded / (1024 * 1024)
+                        runOnUiThread { statusText.text = "AI মডেল ডাউনলোড: ${mb}MB" }
+                    }
+                    DownloadStatus.DownloadCompleted -> markModelReady()
+                    is DownloadStatus.DownloadFailed -> runOnUiThread {
+                        statusText.text = "AI মডেল ডাউনলোড ব্যর্থ"
+                        appendLine("সিস্টেম: ${downloadStatus.e.message ?: "ডাউনলোড ব্যর্থ"}")
+                    }
+                }
+            }
+        }
+    }
+
+    private fun waitForModel(model: GenerativeModel) {
+        runOnUiThread { statusText.text = "AI মডেল ডাউনলোড চলছে…" }
+        repeat(90) {
+            if (model.checkStatus() == FeatureStatus.AVAILABLE) {
+                markModelReady()
+                return
+            }
+            Thread.sleep(2000)
+        }
+        runOnUiThread { statusText.text = "মডেল ডাউনলোড শেষ হয়নি—অ্যাপটি আবার খুলুন" }
+    }
+
+    private fun markModelReady() {
+        modelReady = true
+        runOnUiThread { statusText.text = "প্রস্তুত—বাটনে চাপুন" }
+    }
+
     private fun requestMicrophone() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 201)
-        } else {
-            statusText.text = "প্রস্তুত—বাটনে চাপুন"
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 201 && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
-            statusText.text = "প্রস্তুত—বাটনে চাপুন"
+            statusText.text = if (modelReady) "প্রস্তুত—বাটনে চাপুন" else "AI মডেল প্রস্তুত হচ্ছে…"
         } else if (requestCode == 201) {
             statusText.text = "মাইক পারমিশন ছাড়া কথা বলা যাবে না"
         }
@@ -142,6 +196,10 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
     private fun startListening() {
         if (isBusy) return
+        if (!modelReady) {
+            Toast.makeText(this, "অন-ডিভাইস AI এখনো প্রস্তুত নয়", Toast.LENGTH_SHORT).show()
+            return
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestMicrophone()
             return
@@ -168,28 +226,21 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
     }
 
-    private fun needsLiveSearch(prompt: String): Boolean {
-        val p = prompt.lowercase(Locale.ROOT)
-        val keywords = listOf(
-            "আজ", "আজকের", "বর্তমান", "আবহাওয়া", "খবর", "লাইভ", "আপডেট",
-            "দাম", "মূল্য", "রেট", "স্কোর", "ফলাফল", "কবে", "কত",
-            "weather", "news", "today", "current", "price", "score", "latest"
-        )
-        return keywords.any { p.contains(it) }
-    }
-
     private fun sendPrompt(prompt: String) {
         if (isBusy) return
+        if (!modelReady) {
+            appendLine("সিস্টেম: অন-ডিভাইস AI এখনো প্রস্তুত নয়।")
+            return
+        }
         appendLine("আপনি: $prompt")
-        val liveSearch = needsLiveSearch(prompt)
-        statusText.text = if (liveSearch) "লাইভ সার্চ করছি…" else "উত্তর তৈরি হচ্ছে…"
+        statusText.text = "উত্তর তৈরি হচ্ছে…"
         isBusy = true
         talkButton.isEnabled = false
         history.put(JSONObject().put("role", "user").put("content", prompt))
 
         Thread {
             try {
-                val reply = callAi(prompt, liveSearch)
+                val reply = callAi()
                 history.put(JSONObject().put("role", "assistant").put("content", reply))
                 runOnUiThread {
                     appendLine("সহকারী: $reply")
@@ -200,8 +251,8 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
                 }
             } catch (error: Exception) {
                 runOnUiThread {
-                    appendLine("ত্রুটি: ${error.message ?: "সংযোগ করা যায়নি"}")
-                    statusText.text = "সংযোগ ব্যর্থ হয়েছে"
+                    appendLine("ত্রুটি: ${error.message ?: "উত্তর তৈরি করা যায়নি"}")
+                    statusText.text = "উত্তর তৈরি ব্যর্থ হয়েছে"
                     isBusy = false
                     talkButton.isEnabled = true
                 }
@@ -209,40 +260,26 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun callAi(prompt: String, liveSearch: Boolean): String {
-        val proxyUrl = BuildConfig.PROXY_URL.trim()
-        val proxyToken = BuildConfig.PROXY_TOKEN.trim()
+    private fun callAi(): String {
+        val model = generativeModel ?: throw IllegalStateException("অন-ডিভাইস মডেল পাওয়া যায়নি")
+        val response = runBlocking { model.generateContent(buildPrompt()) }
+        val reply = response.candidates.firstOrNull()?.text?.trim().orEmpty()
+        if (reply.isBlank()) throw IllegalStateException("মডেল কোনো উত্তর দেয়নি")
+        return reply
+    }
 
-        if (proxyUrl.isBlank() || proxyToken.isBlank()) {
-            throw IllegalStateException("Proxy URL বা token সেট করা নেই")
+    private fun buildPrompt(): String {
+        val prompt = StringBuilder()
+        prompt.append("তুমি Masum Voice, একটি বাংলা ভয়েস সহকারী। সহজ, সংক্ষিপ্ত ও স্বাভাবিক বাংলায় উত্তর দাও। ")
+        prompt.append("ইন্টারনেট বা লাইভ তথ্য তোমার নেই, তাই আবহাওয়া, খবর বা দামের দাবি করো না।\n\n")
+        val start = maxOf(0, history.length() - 8)
+        for (i in start until history.length()) {
+            val item = history.getJSONObject(i)
+            val role = if (item.optString("role") == "user") "ব্যবহারকারী" else "সহকারী"
+            prompt.append(role).append(": ").append(item.optString("content")).append("\n")
         }
-
-        val payload = JSONObject().put("prompt", prompt)
-
-        val request = Request.Builder()
-            .url(proxyUrl)
-            .header("Content-Type", "application/json")
-            .header("X-App-Token", proxyToken)
-            .post(payload.toString().toRequestBody("application/json".toMediaType()))
-            .build()
-
-        client.newCall(request).execute().use { response ->
-            val raw = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                val message = runCatching {
-                    JSONObject(raw).optString("error")
-                }.getOrNull()
-                throw IllegalStateException(
-                    message?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code}"
-                )
-            }
-
-            val reply = JSONObject(raw).optString("reply").trim()
-            if (reply.isBlank()) {
-                throw IllegalStateException("Worker থেকে কোনো উত্তর আসেনি")
-            }
-            return reply
-        }
+        prompt.append("সহকারী:")
+        return prompt.toString()
     }
 
     private fun speakFemale(text: String) {
@@ -258,36 +295,6 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         engine.speak(clean.take(3500), TextToSpeech.QUEUE_FLUSH, null, "masum_bn_reply")
     }
 
-    private fun playAudioFile(file: File) {
-        try {
-            player?.release()
-            player = null
-            val mediaPlayer = MediaPlayer()
-            player = mediaPlayer
-            mediaPlayer.setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
-                    .build()
-            )
-            mediaPlayer.setDataSource(file.absolutePath)
-            mediaPlayer.setOnPreparedListener { it.start() }
-            mediaPlayer.setOnCompletionListener {
-                it.release()
-                if (player === it) player = null
-            }
-            mediaPlayer.setOnErrorListener { mp, _, _ ->
-                mp.release()
-                if (player === mp) player = null
-                Toast.makeText(this, "অডিও চালানো যায়নি", Toast.LENGTH_SHORT).show()
-                true
-            }
-            mediaPlayer.prepareAsync()
-        } catch (_: Exception) {
-            Toast.makeText(this, "অডিও চালানো যায়নি", Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun appendLine(line: String) {
         chatText.append(line + "\n\n")
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
@@ -296,11 +303,11 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        player?.release()
-        player = null
         tts?.stop()
         tts?.shutdown()
         tts = null
+        generativeModel?.close()
+        generativeModel = null
         super.onDestroy()
     }
 }
