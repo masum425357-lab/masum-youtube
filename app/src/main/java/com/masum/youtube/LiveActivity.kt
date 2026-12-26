@@ -210,40 +210,37 @@ class LiveActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun callAi(prompt: String, liveSearch: Boolean): String {
-        val messages = JSONArray()
-        messages.put(
-            JSONObject()
-                .put("role", "system")
-                .put("content", "তোমার নাম মাসুম এআই। তুমি একজন সহায়ক বাংলা ভয়েস সহকারী। সংক্ষেপে, সহজ বাংলায় উত্তর দিন। ব্যবহারকারী কমেন্ট বা পোস্ট লিখতে চাইলে আকর্ষণীয় ও সংক্ষিপ্ত খসড়া দাও।")
-        )
-        for (i in 0 until history.length()) {
-            messages.put(history.getJSONObject(i))
+        val proxyUrl = BuildConfig.PROXY_URL.trim()
+        val proxyToken = BuildConfig.PROXY_TOKEN.trim()
+
+        if (proxyUrl.isBlank() || proxyToken.isBlank()) {
+            throw IllegalStateException("Proxy URL বা token সেট করা নেই")
         }
 
-        val payload = JSONObject()
-            .put("model", if (liveSearch) "searchgpt" else "openai-fast")
-            .put("messages", messages)
-            .put("temperature", 0.7)
+        val payload = JSONObject().put("prompt", prompt)
 
         val request = Request.Builder()
-            .url("https://text.pollinations.ai/openai")
+            .url(proxyUrl)
             .header("Content-Type", "application/json")
+            .header("X-App-Token", proxyToken)
             .post(payload.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
         client.newCall(request).execute().use { response ->
             val raw = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw IllegalStateException("HTTP ${response.code}")
+                val message = runCatching {
+                    JSONObject(raw).optString("error")
+                }.getOrNull()
+                throw IllegalStateException(
+                    message?.takeIf { it.isNotBlank() } ?: "HTTP ${response.code}"
+                )
             }
-            val root = JSONObject(raw)
-            val reply = root.optJSONArray("choices")
-                ?.optJSONObject(0)
-                ?.optJSONObject("message")
-                ?.optString("content")
-                ?.trim()
-                .orEmpty()
-            if (reply.isBlank()) throw IllegalStateException("কোনো উত্তর পাওয়া যায়নি")
+
+            val reply = JSONObject(raw).optString("reply").trim()
+            if (reply.isBlank()) {
+                throw IllegalStateException("Worker থেকে কোনো উত্তর আসেনি")
+            }
             return reply
         }
     }
