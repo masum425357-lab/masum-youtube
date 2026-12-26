@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
@@ -27,6 +28,7 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
+    private val PREFS = "yt_prefs"
     private lateinit var chatText: TextView
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
@@ -135,12 +137,80 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         root.addView(voiceButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)))
 
+        val proxyButton = Button(this).apply {
+            text = "⚙ Proxy সেটিংস"
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.rgb(35, 40, 56))
+            }
+            setOnClickListener { showProxySettings() }
+        }
+        root.addView(proxyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
+
         setContentView(root)
+    }
+
+    private fun showProxySettings() {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val box = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(8), dp(18), 0)
+        }
+        val urlInput = EditText(this).apply {
+            hint = "https://your-worker.workers.dev"
+            setText(prefs.getString("proxy_url", "").orEmpty())
+            setSingleLine(true)
+        }
+        val tokenInput = EditText(this).apply {
+            hint = "App token (ঐচ্ছিক)"
+            setText(prefs.getString("proxy_token", "").orEmpty())
+            setSingleLine(true)
+        }
+        box.addView(TextView(this).apply { text = "Worker URL"; setTextColor(Color.DKGRAY) })
+        box.addView(urlInput)
+        box.addView(TextView(this).apply { text = "App token"; setTextColor(Color.DKGRAY); setPadding(0, dp(10), 0, 0) })
+        box.addView(tokenInput)
+
+        AlertDialog.Builder(this)
+            .setTitle("Proxy সেটিংস")
+            .setView(box)
+            .setPositiveButton("সেভ") { _, _ ->
+                var url = urlInput.text.toString().trim()
+                if (url.isNotEmpty() && !url.startsWith("http://") && !url.startsWith("https://")) {
+                    url = "https://$url"
+                }
+                prefs.edit()
+                    .putString("proxy_url", url.trimEnd('/'))
+                    .putString("proxy_token", tokenInput.text.toString().trim())
+                    .apply()
+                Toast.makeText(this, "Proxy সেটিংস সেভ হয়েছে", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("বাতিল", null)
+            .show()
+    }
+
+    private fun configuredProxyUrl(): String {
+        val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("proxy_url", "").orEmpty().trim()
+        return saved.ifBlank { BuildConfig.PROXY_URL.trim() }
+    }
+
+    private fun configuredProxyToken(): String {
+        val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
+            .getString("proxy_token", "").orEmpty().trim()
+        return saved.ifBlank { BuildConfig.PROXY_TOKEN.trim() }
     }
 
     private fun sendPrompt(raw: String) {
         val prompt = raw.trim()
         if (prompt.isEmpty() || isSending) return
+        if (configuredProxyUrl().isBlank()) {
+            Toast.makeText(this, "আগে Proxy URL সেট করুন", Toast.LENGTH_LONG).show()
+            showProxySettings()
+            return
+        }
 
         appendLine("আপনি: $prompt")
         input.setText("")
@@ -170,9 +240,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
     }
 
     private fun callGemini(prompt: String): String {
-        val proxyUrl = BuildConfig.PROXY_URL.trim()
+        val proxyUrl = configuredProxyUrl()
         if (proxyUrl.isBlank()) {
-            throw IllegalStateException("Proxy URL কনফিগার করা হয়নি")
+            throw IllegalStateException("Proxy URL সেট করা হয়নি। Proxy সেটিংসে Worker URL দিন।")
         }
 
         val connection = URL(proxyUrl).openConnection() as HttpURLConnection
@@ -181,8 +251,9 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         connection.readTimeout = 60000
         connection.doOutput = true
         connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        if (BuildConfig.PROXY_TOKEN.isNotBlank()) {
-            connection.setRequestProperty("X-App-Token", BuildConfig.PROXY_TOKEN)
+        val proxyToken = configuredProxyToken()
+        if (proxyToken.isNotBlank()) {
+            connection.setRequestProperty("X-App-Token", proxyToken)
         }
 
         val payload = JSONObject().put("prompt", prompt)
