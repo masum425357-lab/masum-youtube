@@ -6,29 +6,18 @@
 <title>ভয়েস সহকারী — ফ্রি (কোনো key ছাড়া)</title>
 <style>
   * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: system-ui, "Noto Sans Bengali", sans-serif;
-    background: #0b1020; color: #e8ecf5;
-    display: flex; flex-direction: column; min-height: 100vh;
-  }
+  body { margin: 0; font-family: system-ui, "Noto Sans Bengali", sans-serif; background: #0b1020; color: #e8ecf5; display: flex; flex-direction: column; min-height: 100vh; }
   header { padding: 18px 20px; background: #121a33; border-bottom: 1px solid #1e2a4d; }
   header h1 { margin: 0; font-size: 18px; }
   header p { margin: 4px 0 0; font-size: 12px; color: #8fa0c4; }
   main { flex: 1; max-width: 720px; width: 100%; margin: 0 auto; padding: 18px; }
-  .subs {
-    background: #0a0f1e; border: 1px solid #1e2a4d; border-radius: 14px;
-    padding: 16px; min-height: 160px; display: flex; flex-direction: column; gap: 12px;
-  }
+  .subs { background: #0a0f1e; border: 1px solid #1e2a4d; border-radius: 14px; padding: 16px; min-height: 160px; display: flex; flex-direction: column; gap: 12px; }
   .line { font-size: 16px; line-height: 1.5; }
   .line small { display: block; font-size: 11px; color: #6f82ab; margin-bottom: 3px; letter-spacing: .04em; text-transform: uppercase; }
   #userText { color: #9fd0ff; }
   #botText { color: #7ef0c0; }
   .controls { margin-top: 20px; display: flex; flex-direction: column; align-items: center; gap: 14px; }
-  #mic {
-    width: 92px; height: 92px; border-radius: 50%; border: none; cursor: pointer;
-    background: linear-gradient(145deg,#2f6bff,#1b3fd6); color: #fff; font-size: 34px;
-    box-shadow: 0 8px 24px rgba(47,107,255,.35); transition: transform .1s;
-  }
+  #mic { width: 92px; height: 92px; border-radius: 50%; border: none; cursor: pointer; background: linear-gradient(145deg,#2f6bff,#1b3fd6); color: #fff; font-size: 34px; box-shadow: 0 8px 24px rgba(47,107,255,.35); transition: transform .1s; }
   #mic:active { transform: scale(.95); }
   #mic.listening { background: linear-gradient(145deg,#ff4d6d,#d61b3f); animation: pulse 1.2s infinite; }
   @keyframes pulse { 0%,100%{box-shadow:0 0 0 0 rgba(255,77,109,.5)} 50%{box-shadow:0 0 0 16px rgba(255,77,109,0)} }
@@ -37,17 +26,14 @@
   .settings h2 { margin: 0 0 12px; font-size: 14px; color: #b9c6e4; }
   .row { display: flex; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
   label { font-size: 12px; color: #8fa0c4; display: block; margin-bottom: 4px; }
-  input, select {
-    width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid #24345e;
-    background: #0a1122; color: #e8ecf5; font-size: 14px;
-  }
+  input, select { width: 100%; padding: 9px 11px; border-radius: 9px; border: 1px solid #24345e; background: #0a1122; color: #e8ecf5; font-size: 14px; }
   .hint { font-size: 11px; color: #6f82ab; margin-top: 6px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <header>
   <h1>🎙️ ভয়েস সহকারী</h1>
-  <p>ব্রাউজারের Web Speech API + ফ্রি আবহাওয়া — কোনো API key ছাড়া</p>
+  <p>ব্রাউজারের Web Speech API + ফ্রি লাইভ সার্চ — কোনো API key ছাড়া</p>
 </header>
 <main>
   <div class="subs">
@@ -80,7 +66,7 @@
     <div class="row">
       <div style="flex:1;min-width:220px">
         <label>AI প্রক্সি URL (ঐচ্ছিক)</label>
-        <input id="proxy" placeholder="http://your-server:8080  — খালি রাখলে অফলাইন উত্তর">
+        <input id="proxy" placeholder="খালি রাখুন — সরাসরি ফ্রি মডেল ব্যবহার হবে">
       </div>
       <div style="min-width:120px">
         <label>App token (ঐচ্ছিক)</label>
@@ -88,87 +74,64 @@
       </div>
     </div>
     <div class="hint">
-      ভয়েস, সাবটাইটেল, আর আবহাওয়া — সব key ছাড়াই ফ্রি। স্মার্ট AI উত্তর চাইলে প্রক্সি URL দিন।
+      লাইভ বা সাম্প্রতিক প্রশ্নে স্বয়ংক্রিয়ভাবে Pollinations searchgpt ব্যবহার হবে। key বা প্রক্সি ছাড়াই চলবে।
       আবহাওয়ার জন্য ইন্টারনেট ও লোকেশন অনুমতি লাগবে।
     </div>
   </div>
 </main>
 
 <script>
-/* ============================================================
-   ভয়েস সহকারী — সম্পূর্ণ কোড (বাংলা কমেন্টসহ)
-   তিনটি স্তর: ১) কথা শোনা  ২) উত্তর তৈরি  ৩) কথা বলা
-   কোনো API key ছাড়াই চলে; সব জায়গায় নিরাপদ error-handling।
-   ============================================================ */
-
-// ---- DOM এলিমেন্টগুলো একবার ধরে রাখি ----
-const micBtn     = document.getElementById('mic');
-const statusEl   = document.getElementById('status');
-const userText   = document.getElementById('userText');
-const botText    = document.getElementById('botText');
-const langSel    = document.getElementById('lang');
+const micBtn = document.getElementById('mic');
+const statusEl = document.getElementById('status');
+const userText = document.getElementById('userText');
+const botText = document.getElementById('botText');
+const langSel = document.getElementById('lang');
 const proxyInput = document.getElementById('proxy');
 const tokenInput = document.getElementById('token');
-const voiceSel   = document.getElementById('voice');
+const voiceSel = document.getElementById('voice');
 
-// ---- ব্রাউজারের স্পিচ সাপোর্ট আছে কিনা দেখি ----
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-const synth = window.speechSynthesis;   // টেক্সট-টু-স্পিক ইঞ্জিন
-let recognition = null;                 // বর্তমান রেকগনাইজার
-let listening = false;                  // এখন শুনছে কিনা
+const synth = window.speechSynthesis;
+let recognition = null;
+let listening = false;
 
-// ---- সহকারীর পরিচয় (নাম) ----
-const ASSISTANT_NAME = 'মাসুম';  // সহকারী (এআই)-এর নিজের নাম
-const USER_NAME      = 'মাসুম';  // ব্যবহারকারীর নাম
+const ASSISTANT_NAME = 'মাসুম';
+const USER_NAME = 'মাসুম';
 
-// ---- আগের পছন্দ (ভাষা/প্রক্সি/টোকেন) মনে রাখা ----
 try {
-  if (localStorage.getItem('va_lang'))  langSel.value    = localStorage.getItem('va_lang');
+  if (localStorage.getItem('va_lang')) langSel.value = localStorage.getItem('va_lang');
   if (localStorage.getItem('va_proxy')) proxyInput.value = localStorage.getItem('va_proxy');
   if (localStorage.getItem('va_token')) tokenInput.value = localStorage.getItem('va_token');
-} catch (e) { /* localStorage বন্ধ থাকলেও অ্যাপ চলবে */ }
+} catch (e) {}
 
-// পছন্দ বদলালে সংরক্ষণ করি
-langSel.onchange    = () => { try { localStorage.setItem('va_lang', langSel.value); } catch(e){} };
+langSel.onchange = () => { try { localStorage.setItem('va_lang', langSel.value); } catch(e){} };
 proxyInput.onchange = () => { try { localStorage.setItem('va_proxy', proxyInput.value.trim()); } catch(e){} };
 tokenInput.onchange = () => { try { localStorage.setItem('va_token', tokenInput.value.trim()); } catch(e){} };
-voiceSel.onchange   = () => { try { localStorage.setItem('va_voice', voiceSel.value); } catch(e){} };
+voiceSel.onchange = () => { try { localStorage.setItem('va_voice', voiceSel.value); } catch(e){} };
 
-// ---- স্ট্যাটাস বার আপডেট ----
 function setStatus(t) { try { statusEl.textContent = t; } catch(e){} }
 
-// ---- ভয়েস রেকগনিশন না থাকলে মাইক নিষ্ক্রিয় করি ----
 if (!SpeechRecognition) {
   setStatus('এই ব্রাউজারে ভয়েস রেকগনিশন নেই। Chrome বা Edge ব্যবহার করুন।');
   micBtn.disabled = true;
 }
 
-/* =========================================================
-   ২) কথা বলা (Text-to-Speech)  — ফোনের নিজের TTS কণ্ঠ
-   ========================================================= */
 function speak(text, lang) {
   if (!synth || !text) return;
   try {
-    synth.cancel();                                   // আগের কথা থামাই
+    synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = lang;
     const voices = synth.getVoices() || [];
-    // ব্যবহারকারী নিজে যে কণ্ঠ বেছেছেন, সেটা আগে খুঁজি
-    const chosen = voiceSel.value
-      ? voices.find(v => v.voiceURI === voiceSel.value || v.name === voiceSel.value)
-      : null;
-    // নাহলে ভাষার সাথে মেলে এমন কণ্ঠ
-    const match = chosen
-      || voices.find(v => v.lang === lang)
-      || voices.find(v => v.lang && v.lang.startsWith(lang.slice(0, 2)));
+    const chosen = voiceSel.value ? voices.find(v => v.voiceURI === voiceSel.value || v.name === voiceSel.value) : null;
+    const match = chosen || voices.find(v => v.lang === lang) || voices.find(v => v.lang && v.lang.startsWith(lang.slice(0, 2)));
     if (match) u.voice = match;
     u.rate = 1;
-    u.onerror = () => {};                             // কথা বলতে সমস্যা হলেও ক্র্যাশ নয়
+    u.onerror = () => {};
     synth.speak(u);
-  } catch (e) { /* TTS কোনো কারণে ব্যর্থ হলেও অ্যাপ চলবে */ }
+  } catch (e) {}
 }
 
-// ---- ফোনে থাকা সব কণ্ঠের তালিকা ড্রপডাউনে ভরি ----
 function populateVoices() {
   if (!synth) return;
   try {
@@ -182,26 +145,19 @@ function populateVoices() {
       if (v.voiceURI === saved) opt.selected = true;
       voiceSel.appendChild(opt);
     });
-  } catch (e) { /* তালিকা না এলেও সমস্যা নেই */ }
+  } catch (e) {}
 }
 
-/* =========================================================
-   আবহাওয়া — Open-Meteo (key ছাড়া ফ্রি, ইন্টারনেট লাগে)
-   ========================================================= */
 function weatherText(code) {
   const map = {
     0:'পরিষ্কার আকাশ', 1:'প্রায় পরিষ্কার', 2:'আংশিক মেঘলা', 3:'মেঘে ঢাকা',
-    45:'কুয়াশা', 48:'ঘন কুয়াশা',
-    51:'হালকা গুঁড়ি বৃষ্টি', 53:'মাঝারি গুঁড়ি বৃষ্টি', 55:'ভারী গুঁড়ি বৃষ্টি',
-    61:'হালকা বৃষ্টি', 63:'মাঝারি বৃষ্টি', 65:'ভারী বৃষ্টি',
-    71:'হালকা তুষার', 73:'মাঝারি তুষার', 75:'ভারী তুষার',
-    80:'হালকা বৃষ্টির ঝাপটা', 81:'মাঝারি বৃষ্টির ঝাপটা', 82:'প্রচণ্ড বৃষ্টির ঝাপটা',
-    95:'বজ্রসহ ঝড়', 96:'শিলাসহ ঝড়', 99:'প্রচণ্ড শিলাবৃষ্টি'
+    45:'কুয়াশা', 48:'ঘন কুয়াশা', 51:'হালকা গুঁড়ি বৃষ্টি', 53:'মাঝারি গুঁড়ি বৃষ্টি', 55:'ভারী গুঁড়ি বৃষ্টি',
+    61:'হালকা বৃষ্টি', 63:'মাঝারি বৃষ্টি', 65:'ভারী বৃষ্টি', 71:'হালকা তুষার', 73:'মাঝারি তুষার', 75:'ভারী তুষার',
+    80:'হালকা বৃষ্টির ঝাপটা', 81:'মাঝারি বৃষ্টির ঝাপটা', 82:'প্রচণ্ড বৃষ্টির ঝাপটা', 95:'বজ্রসহ ঝড়', 96:'শিলাসহ ঝড়', 99:'প্রচণ্ড শিলাবৃষ্টি'
   };
   return map[code] || 'অজানা অবস্থা';
 }
 
-// ব্যবহারকারীর লোকেশন নিই (প্রমিজ)
 function getLocation() {
   return new Promise((resolve, reject) => {
     if (!navigator.geolocation) return reject(new Error('no geolocation'));
@@ -213,31 +169,22 @@ function getLocation() {
   });
 }
 
-// লাইভ আবহাওয়া আনি ও বাংলায় বাক্য বানাই
 async function getWeather() {
   try {
     const loc = await getLocation();
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat +
-                '&longitude=' + loc.lon +
-                '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto';
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto';
     const res = await fetch(url);
     if (!res.ok) throw new Error('weather http ' + res.status);
     const data = await res.json();
     const c = data && data.current;
     if (!c) return 'আবহাওয়ার তথ্য পাওয়া যায়নি।';
-    return 'আপনার এলাকায় এখন তাপমাত্রা ' + Math.round(c.temperature_2m) + ' ডিগ্রি সেলসিয়াস, ' +
-           weatherText(c.weather_code) + '। আর্দ্রতা ' + Math.round(c.relative_humidity_2m) +
-           ' শতাংশ, বাতাসের গতি ' + Math.round(c.wind_speed_10m) + ' কিলোমিটার প্রতি ঘণ্টা।';
+    return 'আপনার এলাকায় এখন তাপমাত্রা ' + Math.round(c.temperature_2m) + ' ডিগ্রি সেলসিয়াস, ' + weatherText(c.weather_code) + '। আর্দ্রতা ' + Math.round(c.relative_humidity_2m) + ' শতাংশ, বাতাসের গতি ' + Math.round(c.wind_speed_10m) + ' কিলোমিটার প্রতি ঘণ্টা।';
   } catch (e) {
-    // লোকেশন ব্লক করা থাকলে নির্দিষ্ট বার্তা
     if (e && e.code === 1) return 'আবহাওয়া জানতে লোকেশন অনুমতি দিতে হবে। ব্রাউজারে লোকেশন চালু করুন।';
     return 'আবহাওয়ার তথ্য আনতে পারছি না। ইন্টারনেট আর লোকেশন অনুমতি দেখুন।';
   }
 }
 
-/* =========================================================
-   অফলাইন/লোকাল উত্তর — নেটওয়ার্ক AI ছাড়াই
-   ========================================================= */
 async function offlineReply(q) {
   const t = (q || '').toLowerCase();
   if (/আবহাওয়া|তাপমাত্রা|গরম|ঠান্ডা|বৃষ্টি|weather|temperature|rain/.test(t)) {
@@ -250,22 +197,34 @@ async function offlineReply(q) {
   if (/তারিখ|date|আজ কি/.test(t)) return 'আজ ' + new Date().toLocaleDateString('bn-BD');
   if (/ধন্যবাদ|thanks|thank you/.test(t)) return 'আপনাকেও ধন্যবাদ!';
   if (/হ্যালো|hello|hi|assalam|আসসালামু/.test(t)) return 'হ্যালো ' + USER_NAME + '! বলুন, কীভাবে সাহায্য করতে পারি?';
-  if (/আবহাওয়া|কি|কী|কেন|কেমন|কোথায়|কে|\?/.test(t)) return 'এটা ভালো প্রশ্ন। বিস্তারিত স্মার্ট উত্তরের জন্য ইন্টারনেট চালু রাখুন।';
+  if (/আবহাওয়া|কি|কী|কেন|কেমন|কোথায়|কে|\?/.test(t)) return 'এটা ভালো প্রশ্ন। বিস্তারিত উত্তরের জন্য ইন্টারনেট চালু রাখুন।';
   return 'আমি শুনেছি: ' + q + '। আরও বলুন।';
 }
 
-/* =========================================================
-   ফ্রি অনলাইন মডেল (Pollinations) — কোনো key ছাড়া
-   ========================================================= */
-async function freeAI(prompt, lang) {
-  const sys = 'You are ' + ASSISTANT_NAME + ', a smart friendly voice assistant. The user\'s name is ' + USER_NAME + '; address them by name occasionally. If asked your name, say your name is ' + ASSISTANT_NAME + '. Reply in the SAME language the user used (Bengali in Bengali, English in English, Hindi in Hindi). Keep it very short: at most 1-2 sentences, because the answer is read aloud. No lists, no markdown.';
+function isLocalIntent(q) {
+  return /আবহাওয়া|তাপমাত্রা|গরম|ঠান্ডা|বৃষ্টি|weather|temperature|rain|সময়|time|কয়টা বাজে|তারিখ|date|আজ কি|ধন্যবাদ|thanks|thank you|হ্যালো|hello|hi|assalam|আসসালামু|নাম|কে তুমি|who are you/.test((q||'').toLowerCase());
+}
+
+function isLiveIntent(q) {
+  return /লাইভ|সাম্প্রতিক|সর্বশেষ|এখন|আজ|খবর|আপডেট|news|latest|current|live|update|প্রধানমন্ত্রী|তারেক|রাজনীতি|নির্বাচন|সরকার|দাম|রেট|ম্যাচ|স্কোর|মন্ত্রী|পরিস্থিতি/.test((q||'').toLowerCase());
+}
+
+function systemPrompt() {
+  const today = new Date().toLocaleDateString('bn-BD', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  return 'You are ' + ASSISTANT_NAME + ', a smart friendly Bengali voice assistant. The user is ' + USER_NAME + '. Today is ' + today + ' (Asia/Dhaka). Reply in the same language the user used. Keep answers short: at most 1-2 sentences, because they are read aloud. No lists or markdown. For current news, politics, public figures, elections, prices, sports, or anything that may have changed, use your live web search results. Never present old information as current. When the user says প্রধানমন্ত্রী without a name, they usually mean Sheikh Hasina; verify her current official position from live results before answering. For public figures such as Tareque Rahman, use the latest results and distinguish confirmed news from opinion. If live results are unavailable, say so honestly instead of guessing.';
+}
+
+async function freeAI(prompt) {
+  const live = isLiveIntent(prompt);
+  const model = live ? 'searchgpt' : 'openai';
+  const sys = systemPrompt();
   try {
-    setStatus('ফ্রি মডেল ভাবছে…');
+    setStatus(live ? 'লাইভ তথ্য খুঁজছি…' : 'ফ্রি মডেল ভাবছে…');
     const res = await fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: 'openai',
+        model: model,
         messages: [
           { role: 'system', content: sys },
           { role: 'user', content: prompt }
@@ -274,35 +233,24 @@ async function freeAI(prompt, lang) {
     });
     if (res.ok) {
       const data = await res.json();
-      const text = data && data.choices && data.choices[0] && data.choices[0].message
-        ? (data.choices[0].message.content || '').trim() : '';
+      const text = data && data.choices && data.choices[0] && data.choices[0].message ? (data.choices[0].message.content || '').trim() : '';
       if (text) return text;
     }
-  } catch (e) { /* প্রথম চেষ্টা ব্যর্থ — নিচে ফলব্যাক */ }
+  } catch (e) {}
 
-  // ফলব্যাক: সাধারণ GET ঠিকানা
   try {
     const full = sys + '\n\nপ্রশ্ন: ' + prompt;
-    const res2 = await fetch('https://text.pollinations.ai/' + encodeURIComponent(full), { method: 'GET' });
+    const res2 = await fetch('https://text.pollinations.ai/' + encodeURIComponent(full) + '?model=' + model, { method: 'GET' });
     if (res2.ok) {
       const t = (await res2.text()).trim();
       if (t) return t;
     }
-  } catch (e) { /* না হলেও সমস্যা নেই */ }
+  } catch (e) {}
   return null;
 }
 
-// লোকাল প্রশ্ন (আবহাওয়া/সময়/তারিখ...) — এগুলোর জন্য নেট AI লাগে না
-function isLocalIntent(q) {
-  return /আবহাওয়া|তাপমাত্রা|গরম|ঠান্ডা|বৃষ্টি|weather|temperature|rain|সময়|time|কয়টা বাজে|তারিখ|date|আজ কি|ধন্যবাদ|thanks|thank you|হ্যালো|hello|hi|assalam|আসসালামু|নাম|কে তুমি|who are you/.test((q||'').toLowerCase());
-}
-
-/* =========================================================
-   মূল উত্তর-নির্বাচন: প্রক্সি → লোকাল → ফ্রি মডেল → অফলাইন
-   ========================================================= */
 async function getReply(prompt) {
   const url = (proxyInput.value || '').trim();
-  // ধাপ ১: নিজের প্রক্সি থাকলে সেটাই (জেমিনি ইত্যাদি)
   if (url) {
     try {
       const headers = { 'Content-Type': 'application/json' };
@@ -312,27 +260,21 @@ async function getReply(prompt) {
       const data = await res.json();
       if (data && data.reply) return data.reply;
       if (data && data.error) return 'প্রক্সি সমস্যা: ' + data.error;
-    } catch (e) { /* প্রক্সি ব্যর্থ — পরের ধাপে যাই */ }
+    } catch (e) {}
   }
-  // ধাপ ২: আবহাওয়া/সময়/তারিখ — ফ্রি লোকাল
   if (isLocalIntent(prompt)) return await offlineReply(prompt);
-  // ধাপ ৩: সাধারণ প্রশ্ন — ফ্রি অনলাইন মডেল
-  const ai = await freeAI(prompt, langSel.value);
+  const ai = await freeAI(prompt);
   if (ai) return ai;
-  // ধাপ ৪: শেষ ভরসা — অফলাইন উত্তর
   return await offlineReply(prompt);
 }
 
-/* =========================================================
-   ১) কথা শোনা (Speech-to-Text)
-   ========================================================= */
 function startRecognition() {
   if (!SpeechRecognition || listening) return;
   try {
     recognition = new SpeechRecognition();
     recognition.lang = langSel.value;
-    recognition.interimResults = true;   // কথার মাঝপথেই লেখা দেখাই
-    recognition.continuous = false;      // একবার বললেই থামে
+    recognition.interimResults = true;
+    recognition.continuous = false;
 
     recognition.onstart = () => {
       listening = true;
@@ -340,13 +282,12 @@ function startRecognition() {
       setStatus('শুনছি… কথা বলুন');
     };
 
-    // ত্রুটি হলে ক্র্যাশ নয়, শুধু বার্তা দেখাই
     recognition.onerror = (e) => {
       const map = {
         'not-allowed': 'মাইক ব্যবহারের অনুমতি দিন।',
-        'no-speech':   'কিছু শোনা যায়নি, আবার চেষ্টা করুন।',
-        'network':     'ইন্টারনেট সমস্যা, আবার চেষ্টা করুন।',
-        'audio-capture':'মাইক পাওয়া যাচ্ছে না।'
+        'no-speech': 'কিছু শোনা যায়নি, আবার চেষ্টা করুন।',
+        'network': 'ইন্টারনেট সমস্যা, আবার চেষ্টা করুন।',
+        'audio-capture': 'মাইক পাওয়া যাচ্ছে না।'
       };
       setStatus(map[e.error] || ('ত্রুটি: ' + e.error));
       stopListening();
@@ -354,7 +295,6 @@ function startRecognition() {
 
     recognition.onend = () => { stopListening(); };
 
-    // কথা বোঝা হয়ে গেলে উত্তর তৈরি করি
     recognition.onresult = async (event) => {
       let finalText = '', interim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -379,35 +319,30 @@ function startRecognition() {
 
     recognition.start();
   } catch (e) {
-    // ইতিমধ্যে চালু থাকলে বা অন্য কারণে ব্যর্থ হলে
     setStatus('মাইক চালু করা যায়নি, আবার চাপুন।');
     stopListening();
   }
 }
 
-// শোনা বন্ধ করি ও বাটনের অবস্থা ঠিক করি
 function stopListening() {
   listening = false;
   try { micBtn.classList.remove('listening'); } catch (e) {}
 }
 
-// মাইক বাটনে চাপ
 micBtn.onclick = () => {
   if (listening) { try { recognition.stop(); } catch(e){} return; }
-  if (synth) { try { synth.cancel(); } catch(e){} }  // আগের কথা থামাই
+  if (synth) { try { synth.cancel(); } catch(e){} }
   startRecognition();
 };
 
-// ---- চালুর সময় কণ্ঠের তালিকা তৈরি ----
 if (synth) {
   populateVoices();
   synth.onvoiceschanged = populateVoices;
   try { synth.getVoices(); } catch (e) {}
-  setTimeout(populateVoices, 300);   // কিছু ব্রাউজারে দেরিতে আসে
+  setTimeout(populateVoices, 300);
 }
 
-// ---- হঠাৎ কোনো অপ্রত্যাশিত এরর হলেও যেন অ্যাপ না ভাঙে ----
-window.addEventListener('error', function (e) {
+window.addEventListener('error', function () {
   setStatus('একটা ছোট সমস্যা হয়েছে, আবার চেষ্টা করুন।');
 });
 </script>
