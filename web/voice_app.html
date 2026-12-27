@@ -74,7 +74,7 @@
       </div>
     </div>
     <div class="hint">
-      লাইভ বা সাম্প্রতিক প্রশ্নে searchgpt ব্যবহার হবে। সংযোগ ব্যর্থ হলে অ্যাপ নিজে থেকেই আবার চেষ্টা করবে।
+      প্রথমে Pollinations, তারপর Kilo, শেষে OVH—সবই key ছাড়া। সংযোগ ব্যর্থ হলে অ্যাপ নিজে থেকেই বিকল্প সার্ভারে চেষ্টা করবে।
       আবহাওয়ার জন্য ইন্টারনেট ও লোকেশন অনুমতি লাগবে।
     </div>
   </div>
@@ -98,6 +98,10 @@ let listening = false;
 const ASSISTANT_NAME = 'মাসুম';
 const USER_NAME = 'মাসুম';
 const REQUEST_TIMEOUT = 12000;
+const KILO_URL = 'https://ai-gateway.kilo.ai/api/v1/chat/completions';
+const KILO_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+const OVH_URL = 'https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions';
+const OVH_MODEL = 'gpt-oss-120b';
 
 try {
   if (localStorage.getItem('va_lang')) langSel.value = localStorage.getItem('va_lang');
@@ -258,6 +262,27 @@ async function getPollinations(model, prompt) {
   return text;
 }
 
+async function postCompatible(endpoint, model, prompt) {
+  const res = await fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: model,
+      messages: [
+        { role: 'system', content: systemPrompt() },
+        { role: 'user', content: prompt }
+      ],
+      temperature: 0.4,
+      max_tokens: 400
+    })
+  }, 15000);
+  if (!res.ok) throw new Error('http ' + res.status);
+  const data = await res.json();
+  const text = data && data.choices && data.choices[0] && data.choices[0].message ? (data.choices[0].message.content || '').trim() : '';
+  if (!text) throw new Error('empty reply');
+  return text;
+}
+
 async function freeAI(prompt) {
   const live = isLiveIntent(prompt);
   const models = live ? ['searchgpt', 'openai'] : ['openai'];
@@ -270,11 +295,21 @@ async function freeAI(prompt) {
     try {
       return await getPollinations(model, prompt);
     } catch (e) {}
-    await sleep(600);
+    await sleep(500);
     try {
       return await postPollinations(model, prompt);
     } catch (e) {}
   }
+
+  setStatus('বিকল্প সার্ভারে চেষ্টা…');
+  try {
+    return await postCompatible(KILO_URL, KILO_MODEL, prompt);
+  } catch (e) {}
+
+  try {
+    return await postCompatible(OVH_URL, OVH_MODEL, prompt);
+  } catch (e) {}
+
   return null;
 }
 
