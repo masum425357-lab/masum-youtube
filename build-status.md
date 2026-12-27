@@ -4,29 +4,18 @@
 |---|---|
 | State | cancelled |
 | Latest release | not published |
-| Commit | `4abe20366d5c231d271fc17cb12b5d4ca4a5a859` |
+| Commit | `f2c7be76cdfcafeea20d67fbf390d34f4e5d652e` |
 | Ref | `main` |
-| Published (UTC) | 2026-12-27T21:21:27Z |
+| Published (UTC) | 2026-12-27T21:21:49Z |
 
 ## Latest build
 
 সর্বশেষ build সফল হয়নি। নিচে শেষ ৪০ লাইনের error log দেখানো হলো।
 
-- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52173143597
+- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52173346713
 
 ### Build error
 
 ```
-
-Welcome to Gradle 9.3.1!
-
-Here are the highlights of this release:
- - Test reporting improvements
- - Error and warning improvements
- - Build authoring improvements
-
-For more details see https://docs.gradle.org/9.3.1/release-notes.html
-
-To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.3.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
+build.log was not created
 ```
