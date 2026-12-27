@@ -54,15 +54,6 @@ jobs:
             echo
             echo "- Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           } > build-status.md
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add build-status.md
-          if git diff --cached --quiet; then
-            echo "No status change"
-          else
-            git commit -m "Mark build as running [skip ci]"
-            git push origin HEAD:main
-          fi
 
       - name: Build release APK
         env:
@@ -124,8 +115,8 @@ jobs:
             RELEASE="not published"
           fi
           PUBLISHED=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          git fetch origin main
-          git reset --soft origin/main
+
+          STATUS_FILE=$(mktemp)
           {
             echo "# Build status"
             echo
@@ -155,13 +146,26 @@ jobs:
               tail -n 40 build.log 2>/dev/null || echo "build.log was not created"
               echo '```'
             fi
-          } > build-status.md
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add build-status.md
-          if git diff --cached --quiet; then
-            echo "No status change"
-          else
+          } > "$STATUS_FILE"
+
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            cp "$STATUS_FILE" build-status.md
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add build-status.md
+            if git diff --cached --quiet; then
+              echo "No status change"
+              exit 0
+            fi
             git commit -m "Update build status for ${RELEASE} [skip ci]"
-            git push origin HEAD:main
-          fi
+            if git push origin HEAD:main; then
+              echo "Build status updated on attempt $attempt"
+              exit 0
+            fi
+            echo "Status push failed on attempt $attempt; retrying..."
+            sleep 5
+          done
+
+          echo "Status update could not be pushed after 3 attempts"
