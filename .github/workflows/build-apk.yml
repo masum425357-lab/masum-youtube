@@ -1,4 +1,4 @@
-name: Build Gemini APK
+name: Build APK
 
 on:
   push:
@@ -32,6 +32,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.3.1'
+
+      - name: Remove legacy app files
+        run: |
+          rm -rf app/src/main/java app/src/main/res app/src/main/AndroidManifest.xml
+          echo "Legacy Gemini app files removed (build uses src/backup)"
 
       - name: Mark build as running
         run: |
@@ -79,17 +84,14 @@ jobs:
           echo "Running status could not be pushed"
 
       - name: Build release APK
-        env:
-          PROXY_URL: ${{ secrets.GEMINI_PROXY_URL }}
-          PROXY_TOKEN: ${{ secrets.GEMINI_PROXY_TOKEN }}
         run: |
           set -o pipefail
-          gradle assembleRelease --no-daemon -PPROXY_URL="$PROXY_URL" -PPROXY_TOKEN="$PROXY_TOKEN" 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon 2>&1 | tee build.log
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gemini-bangla-apk
+          name: apk-backup
           path: app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
 
@@ -113,16 +115,14 @@ jobs:
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.${{ github.run_number }}
-          name: Gemini বাংলা v3.1.${{ github.run_number }}
+          tag_name: v1.0.${{ github.run_number }}
+          name: APK Backup v1.0.${{ github.run_number }}
           body: |
-            Cloudflare Worker proxy-এর মাধ্যমে Gemini চালানো হয়।
+            ইনস্টল করা অ্যাপের APK ব্যাকআপ নেওয়ার অ্যাপ।
 
-            - ব্যবহারকারীকে API key দিতে হয় না
-            - টেক্সট ও বাংলা ভয়েস ইনপুট
-            - Gemini-এর উত্তর পড়ে শোনায়
-            - API key শুধু Worker secret-এ সংরক্ষিত
-            - Android 7 থেকে Android 17
+            - সব ইনস্টল করা অ্যাপের তালিকা দেখায়
+            - একটি অ্যাপ বেছে Backup চাপলে সেটির APK সেভ হয়
+            - split APK থাকলে একক APK বানানোর চেষ্টা করে
           files: app/build/outputs/apk/release/app-release.apk
           make_latest: true
           generate_release_notes: true
@@ -133,7 +133,7 @@ jobs:
           STATE: ${{ job.status }}
         run: |
           set -e
-          RELEASE="v3.1.${GITHUB_RUN_NUMBER}"
+          RELEASE="v1.0.${GITHUB_RUN_NUMBER}"
           if [ "$STATE" != "success" ]; then
             RELEASE="not published"
           fi
@@ -154,9 +154,9 @@ jobs:
             echo "## Latest build"
             echo
             if [ "$STATE" = "success" ]; then
-              echo "Gemini বাংলা $RELEASE সফলভাবে build এবং release হয়েছে।"
+              echo "APK Backup $RELEASE সফলভাবে build এবং release হয়েছে।"
               echo
-              echo "- APK: \`gemini-bangla-apk\`"
+              echo "- APK: \`apk-backup\`"
               echo "- Release: https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE}"
             else
               echo "সর্বশেষ build সফল হয়নি। নিচে শেষ ৪০ লাইনের error log দেখানো হলো।"
