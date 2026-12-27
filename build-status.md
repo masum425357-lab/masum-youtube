@@ -2,14 +2,15 @@
 
 | Field | Value |
 |---|---|
-| State | running |
-| Latest release | pending |
+| State | success |
+| Latest release | v3.1.50 |
 | Commit | `51138575c0c175b46568d2697c09104e7a635206` |
 | Ref | `main` |
-| Started (UTC) | 2026-12-27T12:13:22Z |
+| Published (UTC) | 2026-12-27T12:14:15Z |
 
 ## Latest build
 
-বিল্ড এখন চলছে। শেষ হলে এই ফাইল স্বয়ংক্রিয়ভাবে আপডেট হবে।
+Gemini বাংলা v3.1.50 সফলভাবে build এবং release হয়েছে।
 
-- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52106720721
+- APK: `gemini-bangla-apk`
+- Release: https://github.com/masum425357-lab/masum-youtube/releases/tag/v3.1.50
