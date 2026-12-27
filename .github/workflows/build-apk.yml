@@ -54,6 +54,15 @@ jobs:
             echo
             echo "- Run: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           } > build-status.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build-status.md
+          if git diff --cached --quiet; then
+            echo "No status change"
+          else
+            git commit -m "Mark build as running [skip ci]"
+            git push origin HEAD:main
+          fi
 
       - name: Build release APK
         env:
@@ -154,5 +163,5 @@ jobs:
             echo "No status change"
           else
             git commit -m "Update build status for ${RELEASE} [skip ci]"
-            git push origin HEAD:main || echo "Status push skipped; build result is unaffected"
+            git push origin HEAD:main
           fi
