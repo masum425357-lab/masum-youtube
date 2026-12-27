@@ -133,7 +133,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun startBackup(app: AppInfo) {
         statusText.text = "${app.label} ব্যাকআপ হচ্ছে..."
-        AppBackupManagerPlaceholder()
+        ApkBackupManager.backup(this, app) { path ->
+            if (path != null) {
+                statusText.text = "সেভ হয়েছে: $path"
+                Toast.makeText(this, "Backup successful", Toast.LENGTH_SHORT).show()
+            } else {
+                statusText.text = "ব্যাকআপ ব্যর্থ হয়েছে: ${app.label}"
+                Toast.makeText(this, "Backup failed", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     companion object {
