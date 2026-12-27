@@ -17,18 +17,16 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.util.Locale
 
 class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
 
-    private val PREFS = "yt_prefs"
     private lateinit var chatText: TextView
     private lateinit var scroll: ScrollView
     private lateinit var input: EditText
@@ -59,17 +57,16 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             setBackgroundColor(Color.rgb(10, 12, 18))
         }
 
-        val title = TextView(this).apply {
+        root.addView(TextView(this).apply {
             text = "Gemini বাংলা"
             setTextColor(Color.WHITE)
             textSize = 27f
             gravity = Gravity.CENTER
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        }
-        root.addView(title)
+        })
 
         statusText = TextView(this).apply {
-            text = "Gemini-এর সঙ্গে কথা বলুন"
+            text = "সরাসরি কথা বলুন"
             setTextColor(Color.rgb(157, 180, 255))
             textSize = 13f
             gravity = Gravity.CENTER
@@ -90,7 +87,7 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
 
         input = EditText(this).apply {
-            hint = "Gemini-কে কিছু লিখুন…"
+            hint = "কিছু লিখুন…"
             setTextColor(Color.WHITE)
             setHintTextColor(Color.rgb(130, 137, 155))
             textSize = 16f
@@ -137,96 +134,27 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }
         root.addView(voiceButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(50)))
 
-        val proxyButton = Button(this).apply {
-            text = "⚙ Proxy সেটিংস"
-            isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat()
-                setColor(Color.rgb(35, 40, 56))
-            }
-            setOnClickListener { showProxySettings() }
-        }
-        root.addView(proxyButton, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(46)))
-
         setContentView(root)
-    }
-
-    private fun showProxySettings() {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(8), dp(18), 0)
-        }
-        val urlInput = EditText(this).apply {
-            hint = "https://your-worker.workers.dev"
-            setText(prefs.getString("proxy_url", "").orEmpty())
-            setSingleLine(true)
-        }
-        val tokenInput = EditText(this).apply {
-            hint = "App token (ঐচ্ছিক)"
-            setText(prefs.getString("proxy_token", "").orEmpty())
-            setSingleLine(true)
-        }
-        box.addView(TextView(this).apply { text = "Worker URL"; setTextColor(Color.DKGRAY) })
-        box.addView(urlInput)
-        box.addView(TextView(this).apply { text = "App token"; setTextColor(Color.DKGRAY); setPadding(0, dp(10), 0, 0) })
-        box.addView(tokenInput)
-
-        AlertDialog.Builder(this)
-            .setTitle("Proxy সেটিংস")
-            .setView(box)
-            .setPositiveButton("সেভ") { _, _ ->
-                var url = urlInput.text.toString().trim()
-                if (url.isNotEmpty() && !url.startsWith("http://") && !url.startsWith("https://")) {
-                    url = "https://$url"
-                }
-                prefs.edit()
-                    .putString("proxy_url", url.trimEnd('/'))
-                    .putString("proxy_token", tokenInput.text.toString().trim())
-                    .apply()
-                Toast.makeText(this, "Proxy সেটিংস সেভ হয়েছে", Toast.LENGTH_SHORT).show()
-            }
-            .setNegativeButton("বাতিল", null)
-            .show()
-    }
-
-    private fun configuredProxyUrl(): String {
-        val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString("proxy_url", "").orEmpty().trim()
-        return saved.ifBlank { BuildConfig.PROXY_URL.trim() }
-    }
-
-    private fun configuredProxyToken(): String {
-        val saved = getSharedPreferences(PREFS, MODE_PRIVATE)
-            .getString("proxy_token", "").orEmpty().trim()
-        return saved.ifBlank { BuildConfig.PROXY_TOKEN.trim() }
     }
 
     private fun sendPrompt(raw: String) {
         val prompt = raw.trim()
         if (prompt.isEmpty() || isSending) return
-        if (configuredProxyUrl().isBlank()) {
-            Toast.makeText(this, "আগে Proxy URL সেট করুন", Toast.LENGTH_LONG).show()
-            showProxySettings()
-            return
-        }
-
         appendLine("আপনি: $prompt")
         input.setText("")
         isSending = true
         sendButton.isEnabled = false
-        statusText.text = "Gemini ভাবছে…"
+        statusText.text = "উত্তর তৈরি হচ্ছে…"
 
         Thread {
             try {
-                val reply = callGemini(prompt)
+                val reply = callFreeModel(prompt)
                 runOnUiThread {
-                    appendLine("Gemini: $reply")
+                    appendLine("উত্তর: $reply")
                     statusText.text = "উত্তর পাওয়া গেছে"
                     isSending = false
                     sendButton.isEnabled = true
-                    tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "gemini_reply")
+                    tts?.speak(reply, TextToSpeech.QUEUE_FLUSH, null, "reply")
                 }
             } catch (error: Exception) {
                 runOnUiThread {
@@ -239,45 +167,22 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         }.start()
     }
 
-    private fun callGemini(prompt: String): String {
-        val proxyUrl = configuredProxyUrl()
-        if (proxyUrl.isBlank()) {
-            throw IllegalStateException("Proxy URL সেট করা হয়নি। Proxy সেটিংসে Worker URL দিন।")
-        }
-
-        val connection = URL(proxyUrl).openConnection() as HttpURLConnection
-        connection.requestMethod = "POST"
+    private fun callFreeModel(prompt: String): String {
+        val encoded = URLEncoder.encode(prompt, "UTF-8")
+        val connection = URL("https://text.pollinations.ai/$encoded").openConnection() as HttpURLConnection
+        connection.requestMethod = "GET"
         connection.connectTimeout = 30000
-        connection.readTimeout = 60000
-        connection.doOutput = true
-        connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-        val proxyToken = configuredProxyToken()
-        if (proxyToken.isNotBlank()) {
-            connection.setRequestProperty("X-App-Token", proxyToken)
-        }
-
-        val payload = JSONObject().put("prompt", prompt)
-        connection.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        connection.readTimeout = 90000
+        connection.setRequestProperty("Accept", "text/plain")
 
         val code = connection.responseCode
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val raw = stream?.bufferedReader()?.use { it.readText() }.orEmpty().trim()
 
-        if (code !in 200..299) {
-            val message = try {
-                JSONObject(raw).optString("error", "HTTP $code")
-            } catch (_: Exception) {
-                "HTTP $code"
-            }
-            throw IllegalStateException(message)
+        if (code !in 200..299 || raw.isBlank()) {
+            throw IllegalStateException(raw.ifBlank { "HTTP $code" })
         }
-
-        val reply = try {
-            JSONObject(raw).optString("reply").trim()
-        } catch (_: Exception) {
-            ""
-        }
-        return reply.ifBlank { "Gemini থেকে কোনো উত্তর পাওয়া যায়নি।" }
+        return raw
     }
 
     private fun startVoiceInput() {
@@ -285,16 +190,15 @@ class MainActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 91)
             return
         }
-
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, "bn-BD")
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Gemini-কে কী বলবেন?")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "কী বলবেন?")
         }
         try {
             startActivityForResult(intent, 77)
         } catch (_: Exception) {
-            Toast.makeText(this, "এই ডিভাইসে ভয়েস ইনপুট পাওয়া যায়নি", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "ভয়েস ইনপুট পাওয়া যায়নি", Toast.LENGTH_LONG).show()
         }
     }
 
