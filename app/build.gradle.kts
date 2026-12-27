@@ -38,6 +38,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("com.github.bumptech.glide:glide:4.16.0")
-    implementation("com.google.mlkit:genai-prompt:1.0.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }

@@ -1,20 +1,23 @@
 # Masum Voice
 
-An Android Bengali voice assistant powered entirely on-device by Gemini Nano.
+An Android Bengali voice assistant that talks to Gemini through your own proxy (for example a Cloudflare Worker).
 
 ## Features
 
 - Opens directly into a Bengali voice assistant.
-- No API key, proxy URL, or app token is required.
-- Speech is recognised on the device, answered by Gemini Nano, and spoken aloud with Android TTS.
-- The model downloads automatically on supported devices at first launch.
+- No API key or app token is required inside the app.
+- You only need to set a Proxy URL once in Settings.
+- The proxy (server side) holds the Gemini API key; the app never sees it.
+- Speech is recognised on the device, answered through the proxy, and spoken aloud with Android TTS.
 - Conversation data stays on the device.
 
-## Requirements
+## Setup
 
-- Android 8.0 (API 26) or newer.
-- A device that supports Gemini Nano through Android AICore.
-- Bengali speech recognition and TTS support are recommended for the best voice experience.
+1. Open the app.
+2. Tap "Proxy সেটিংস".
+3. Enter your Worker URL (for example https://your-worker.workers.dev).
+4. Optionally set an app token if your worker requires one.
+5. Start chatting by text or voice.
 
 ## Build
 
