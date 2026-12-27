@@ -4,15 +4,15 @@
 |---|---|
 | State | cancelled |
 | Latest release | not published |
-| Commit | `f2c7be76cdfcafeea20d67fbf390d34f4e5d652e` |
+| Commit | `81b6a88027c2ea44b33d62e31722b09282dc1f27` |
 | Ref | `main` |
-| Published (UTC) | 2026-12-27T21:21:49Z |
+| Published (UTC) | 2026-12-27T21:22:11Z |
 
 ## Latest build
 
 সর্বশেষ build সফল হয়নি। নিচে শেষ ৪০ লাইনের error log দেখানো হলো।
 
-- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52173346713
+- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52173377140
 
 ### Build error
 
