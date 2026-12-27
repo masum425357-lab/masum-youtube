@@ -74,7 +74,7 @@
       </div>
     </div>
     <div class="hint">
-      লাইভ বা সাম্প্রতিক প্রশ্নে searchgpt ব্যবহার হবে। সংযোগ ব্যর্থ হলে অ্যাপ নিজে থেকেই আবার চেষ্টা করবে।
+      লাইভ বা সাম্প্রতিক প্রশ্নে স্বয়ংক্রিয়ভাবে Pollinations searchgpt ব্যবহার হবে। key বা প্রক্সি ছাড়াই চলবে।
       আবহাওয়ার জন্য ইন্টারনেট ও লোকেশন অনুমতি লাগবে।
     </div>
   </div>
@@ -97,7 +97,6 @@ let listening = false;
 
 const ASSISTANT_NAME = 'মাসুম';
 const USER_NAME = 'মাসুম';
-const REQUEST_TIMEOUT = 12000;
 
 try {
   if (localStorage.getItem('va_lang')) langSel.value = localStorage.getItem('va_lang');
@@ -111,17 +110,6 @@ tokenInput.onchange = () => { try { localStorage.setItem('va_token', tokenInput.
 voiceSel.onchange = () => { try { localStorage.setItem('va_voice', voiceSel.value); } catch(e){} };
 
 function setStatus(t) { try { statusEl.textContent = t; } catch(e){} }
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-
-async function fetchWithTimeout(url, options, ms) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms || REQUEST_TIMEOUT);
-  try {
-    return await fetch(url, Object.assign({}, options, { signal: ctrl.signal, cache: 'no-store' }));
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 if (!SpeechRecognition) {
   setStatus('এই ব্রাউজারে ভয়েস রেকগনিশন নেই। Chrome বা Edge ব্যবহার করুন।');
@@ -185,7 +173,7 @@ async function getWeather() {
   try {
     const loc = await getLocation();
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + loc.lat + '&longitude=' + loc.lon + '&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&timezone=auto';
-    const res = await fetchWithTimeout(url, { method: 'GET' }, 12000);
+    const res = await fetch(url);
     if (!res.ok) throw new Error('weather http ' + res.status);
     const data = await res.json();
     const c = data && data.current;
@@ -209,6 +197,7 @@ async function offlineReply(q) {
   if (/তারিখ|date|আজ কি/.test(t)) return 'আজ ' + new Date().toLocaleDateString('bn-BD');
   if (/ধন্যবাদ|thanks|thank you/.test(t)) return 'আপনাকেও ধন্যবাদ!';
   if (/হ্যালো|hello|hi|assalam|আসসালামু/.test(t)) return 'হ্যালো ' + USER_NAME + '! বলুন, কীভাবে সাহায্য করতে পারি?';
+  if (/আবহাওয়া|কি|কী|কেন|কেমন|কোথায়|কে|\?/.test(t)) return 'এটা ভালো প্রশ্ন। বিস্তারিত উত্তরের জন্য ইন্টারনেট চালু রাখুন।';
   return 'আমি শুনেছি: ' + q + '। আরও বলুন।';
 }
 
@@ -225,56 +214,38 @@ function systemPrompt() {
   return 'You are ' + ASSISTANT_NAME + ', a smart friendly Bengali voice assistant. The user is ' + USER_NAME + '. Today is ' + today + ' (Asia/Dhaka). Reply in the same language the user used. Keep answers short: at most 1-2 sentences, because they are read aloud. No lists or markdown. For current news, politics, public figures, elections, prices, sports, or anything that may have changed, use your live web search results. Never present old information as current. When the user says প্রধানমন্ত্রী without a name, they usually mean Sheikh Hasina; verify her current official position from live results before answering. For public figures such as Tareque Rahman, use the latest results and distinguish confirmed news from opinion. If live results are unavailable, say so honestly instead of guessing.';
 }
 
-function shortPrompt(prompt) {
-  const today = new Date().toLocaleDateString('bn-BD');
-  return 'Answer briefly in Bengali. Today is ' + today + '. Use the latest available information if this is about current events. Question: ' + prompt;
-}
-
-async function postPollinations(model, prompt) {
-  const res = await fetchWithTimeout('https://text.pollinations.ai/openai', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: model,
-      messages: [
-        { role: 'system', content: systemPrompt() },
-        { role: 'user', content: prompt }
-      ]
-    })
-  }, REQUEST_TIMEOUT);
-  if (!res.ok) throw new Error('http ' + res.status);
-  const data = await res.json();
-  const text = data && data.choices && data.choices[0] && data.choices[0].message ? (data.choices[0].message.content || '').trim() : '';
-  if (!text) throw new Error('empty reply');
-  return text;
-}
-
-async function getPollinations(model, prompt) {
-  const url = 'https://text.pollinations.ai/' + encodeURIComponent(shortPrompt(prompt)) + '?model=' + encodeURIComponent(model);
-  const res = await fetchWithTimeout(url, { method: 'GET' }, REQUEST_TIMEOUT);
-  if (!res.ok) throw new Error('http ' + res.status);
-  const text = (await res.text()).trim();
-  if (!text) throw new Error('empty reply');
-  return text;
-}
-
 async function freeAI(prompt) {
   const live = isLiveIntent(prompt);
-  const models = live ? ['searchgpt', 'openai'] : ['openai'];
-  setStatus(live ? 'লাইভ তথ্য খুঁজছি…' : 'ফ্রি মডেল ভাবছে…');
+  const model = live ? 'searchgpt' : 'openai';
+  const sys = systemPrompt();
+  try {
+    setStatus(live ? 'লাইভ তথ্য খুঁজছি…' : 'ফ্রি মডেল ভাবছে…');
+    const res = await fetch('https://text.pollinations.ai/openai', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          { role: 'system', content: sys },
+          { role: 'user', content: prompt }
+        ]
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      const text = data && data.choices && data.choices[0] && data.choices[0].message ? (data.choices[0].message.content || '').trim() : '';
+      if (text) return text;
+    }
+  } catch (e) {}
 
-  for (const model of models) {
-    try {
-      return await postPollinations(model, prompt);
-    } catch (e) {}
-    try {
-      return await getPollinations(model, prompt);
-    } catch (e) {}
-    await sleep(600);
-    try {
-      return await postPollinations(model, prompt);
-    } catch (e) {}
-  }
+  try {
+    const full = sys + '\n\nপ্রশ্ন: ' + prompt;
+    const res2 = await fetch('https://text.pollinations.ai/' + encodeURIComponent(full) + '?model=' + model, { method: 'GET' });
+    if (res2.ok) {
+      const t = (await res2.text()).trim();
+      if (t) return t;
+    }
+  } catch (e) {}
   return null;
 }
 
@@ -285,7 +256,7 @@ async function getReply(prompt) {
       const headers = { 'Content-Type': 'application/json' };
       const token = (tokenInput.value || '').trim();
       if (token) headers['X-App-Token'] = token;
-      const res = await fetchWithTimeout(url, { method: 'POST', headers, body: JSON.stringify({ prompt }) }, 30000);
+      const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify({ prompt }) });
       const data = await res.json();
       if (data && data.reply) return data.reply;
       if (data && data.error) return 'প্রক্সি সমস্যা: ' + data.error;
@@ -294,8 +265,7 @@ async function getReply(prompt) {
   if (isLocalIntent(prompt)) return await offlineReply(prompt);
   const ai = await freeAI(prompt);
   if (ai) return ai;
-  if (isLiveIntent(prompt)) return 'লাইভ তথ্য সার্ভারে এখন সংযোগ করা যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।';
-  return 'এই মুহূর্তে ফ্রি সার্ভারে সংযোগ করা যাচ্ছে না। ইন্টারনেট দেখে আবার চেষ্টা করুন।';
+  return await offlineReply(prompt);
 }
 
 function startRecognition() {
