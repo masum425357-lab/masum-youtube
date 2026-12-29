@@ -2,14 +2,15 @@
 
 | Field | Value |
 |---|---|
-| State | running |
-| Latest release | pending |
+| State | success |
+| Latest release | v1.0.86 |
 | Commit | `5947121264f86cafdf04680c0e9a599c5ee5fb5a` |
 | Ref | `main` |
-| Started (UTC) | 2026-12-29T05:29:19Z |
+| Published (UTC) | 2026-12-29T05:30:10Z |
 
 ## Latest build
 
-বিল্ড এখন চলছে। শেষ হলে এই ফাইল স্বয়ংক্রিয়ভাবে আপডেট হবে।
+APK Backup v1.0.86 সফলভাবে build এবং release হয়েছে।
 
-- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52456735736
+- APK: `apk-backup`
+- Release: https://github.com/masum425357-lab/masum-youtube/releases/tag/v1.0.86
