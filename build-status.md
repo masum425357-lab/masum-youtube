@@ -2,20 +2,14 @@
 
 | Field | Value |
 |---|---|
-| State | cancelled |
-| Latest release | not published |
-| Commit | `710c4da63acce3b3b8a4910675c6640f335d6c1e` |
+| State | running |
+| Latest release | pending |
+| Commit | `87b7e0368a8501ddff4b18d45935916d30b21a87` |
 | Ref | `main` |
-| Published (UTC) | 2026-12-29T03:50:19Z |
+| Started (UTC) | 2026-12-29T03:50:59Z |
 
 ## Latest build
 
-সর্বশেষ build সফল হয়নি। নিচে শেষ ৪০ লাইনের error log দেখানো হলো।
+বিল্ড এখন চলছে। শেষ হলে এই ফাইল স্বয়ংক্রিয়ভাবে আপডেট হবে।
 
-- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52443989092
-
-### Build error
-
-```
-build.log was not created
-```
+- Run: https://github.com/masum425357-lab/masum-youtube/actions/runs/52444063545
